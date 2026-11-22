@@ -1,0 +1,105 @@
+{
+  "_aciklama": "Yayım olmayan günlerin kaynaklı kuralları (araştırma raporu §5.3, 2. kademe). scripts/olgular.py okur; scripts/site_uret.py --denetle her kuralı veriyle sınar. Alanlar: kod; bas/son: kuralın geçerli olduğu tarih aralığı (ikisi dahil); haftanin_gunu: 0=Pazartesi … 6=Pazar (null: aralıktaki bütün yayımsız günler); denetim: «aralikta_yayim_yok» (aralıkta hiç yayım olmamalı ve aralık iki yayın arasındaki boşluğun tamamı olmalı), «haftanin_gununde_yayim_yok» (aralıkta o gün hiç yayım olmamalı), «yayinlar_ayni_gunde» (aralıktaki bütün asıl sayılar aynı haftanın gününde olmalı), «yok» (yalnızca bilgi; denetlenecek bir kural yok); kanit: metindeki alıntının geçtiği kanıt dosyası, anahtarı ve alıntı (derleme, alıntının OCR metninde geçtiğini denetler); dayanak: kuralın dayandığı kanun (derleme, data/tbmm_rg_atiflari.csv'deki kayıtla karşılaştırır); kisa: yıl listesindeki kısa ad (null: yok); noindex: true ise sayfa arama motorlarına kapalı (yapısal yokluklar); neden: false ise sayfa «Nedeni kayıtlı değil» der ve metin yalnızca not olarak eklenir; metin: {yer tutucular} derlemede veriden doldurulur. Sınırlar ilk ya da son yayına göre değil, kuralın kendisine göre konur; kanunların yürürlük tarihi okununca güncellenir.",
+  "kurallar": [
+    {
+      "kod": "haftalik_1921",
+      "bas": "1921-02-07",
+      "son": "1921-07-18",
+      "haftanin_gunu": null,
+      "denetim": "yayinlar_ayni_gunde",
+      "kanit": {
+        "dosya": "kanit/arsiv_pdf_ilk_sayfa.jsonl.gz",
+        "anahtar": "1T",
+        "sayi": 1,
+        "alinti": "şimdilik haftada bir defa neşrolunur"
+      },
+      "dayanak": null,
+      "kisa": "haftalık yayın",
+      "noindex": true,
+      "neden": true,
+      "metin": "Gazete bu dönemde haftada bir, {yayin_gunu} günleri çıkıyordu: {kanit_sayi} numaralı sayının künyesinde «{alinti}» yazar. Bu gün iki haftalık sayının arasında kalıyor."
+    },
+    {
+      "kod": "ara_1921_1923",
+      "bas": "1921-07-19",
+      "son": "1923-09-09",
+      "haftanin_gunu": null,
+      "denetim": "aralikta_yayim_yok",
+      "kanit": null,
+      "dayanak": null,
+      "kisa": "yayın arası",
+      "noindex": true,
+      "neden": true,
+      "metin": "{onceki_sayi} numaralı sayı {onceki_tarih} tarihinde, {sonraki_sayi} numaralı sayı {sonraki_tarih} tarihinde çıktı; aradaki {gun_sayisi} günde gazete yayımlanmadı."
+    },
+    {
+      "kod": "duzensiz_1923_1927",
+      "bas": "1923-09-10",
+      "son": "1927-12-31",
+      "haftanin_gunu": null,
+      "denetim": "yok",
+      "kanit": {
+        "dosya": "kanit/arsiv_pdf_ilk_sayfa.jsonl.gz",
+        "anahtar": "22T",
+        "sayi": 22,
+        "alinti": "haftada üç defa neşr olunur"
+      },
+      "dayanak": null,
+      "kisa": "düzensiz dönem",
+      "noindex": true,
+      "neden": true,
+      "metin": "Gazete bu dönemde her gün çıkmıyordu: {kanit_sayi} numaralı sayının künyesinde «{alinti}» yazar, ama çoğu hafta daha az sayı çıktı ({yil} yılında {yil_asil} asıl sayı)."
+    },
+    {
+      "kod": "cuma_tatili",
+      "bas": "1928-01-01",
+      "son": "1935-05-31",
+      "haftanin_gunu": 4,
+      "denetim": "haftanin_gununde_yayim_yok",
+      "kanit": null,
+      "dayanak": {
+        "tur": "Kanun",
+        "no": "2739",
+        "rg_sayisi": "3017"
+      },
+      "kisa": "hafta tatili (Cuma)",
+      "noindex": true,
+      "neden": true,
+      "metin": "Bu dönemde haftalık tatil günü Cuma'ydı ve {bas} – {son} arasında Cuma günü hiç sayı çıkmadı. Hafta tatilini Pazar'a alan {kanun_no} sayılı «{kanun_baslik}» {kanun_rg_tarih} tarihli {kanun_rg_sayi} sayılı Resmî Gazete'de yayımlandı."
+    },
+    {
+      "kod": "gecis_1935",
+      "bas": "1935-06-02",
+      "son": "1935-06-02",
+      "haftanin_gunu": null,
+      "denetim": "yok",
+      "kanit": null,
+      "dayanak": {
+        "tur": "Kanun",
+        "no": "2739",
+        "rg_sayisi": "3017"
+      },
+      "kisa": null,
+      "noindex": false,
+      "neden": false,
+      "metin": "Bu Pazar, hafta tatilini Cuma'dan Pazar'a alan {kanun_no} sayılı Kanunun yayımlandığı {kanun_rg_tarih} ile sonraki ilk Cuma arasında kalıyor; kanunun yürürlük maddesi henüz okunmadığı için bu gün iki kuraldan hiçbirine bağlanmadı."
+    },
+    {
+      "kod": "pazar_tatili",
+      "bas": "1935-06-03",
+      "son": "1970-06-20",
+      "haftanin_gunu": 6,
+      "denetim": "haftanin_gununde_yayim_yok",
+      "kanit": null,
+      "dayanak": {
+        "tur": "Kanun",
+        "no": "2739",
+        "rg_sayisi": "3017"
+      },
+      "kisa": "hafta tatili (Pazar)",
+      "noindex": true,
+      "neden": true,
+      "metin": "Bu dönemde haftalık tatil günü Pazar'dı ({kanun_no} sayılı Kanun, {kanun_rg_tarih}); {bas} – {son} arasında Pazar günü hiç sayı çıkmadı. Pazar günü çıkan ilk sayı {ilk_sonraki_sayi} ({ilk_sonraki_tarih})."
+    }
+  ]
+}

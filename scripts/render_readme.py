@@ -11,9 +11,9 @@ else:
     REPO = sys.argv[1]; SCR = None; TPL = os.path.join(REPO, 'scripts', 'README.template.md')
 s = json.load(open(f'{REPO}/data/dogrulama_raporu.json', encoding='utf-8'))
 tpl = open(TPL, encoding='utf-8').read()
-TR_AY = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık']
-def trdate(iso):
-    d = datetime.date.fromisoformat(iso); return f'{d.day} {TR_AY[d.month - 1]} {d.year}'
+# Tarih ve sayı biçimleri ile tarih_kaynagi kodları sitenin de kullandığı tek kaynaktan: scripts/olgular.py ve data/sozluk.json
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from olgular import tarih_uzun as trdate, bicim_sayi  # noqa: E402
 son_iso, son_sayi = s['son'].split(' / Sayı ')
 expl = {
     'resmî site günlük sayfası': 'resmigazete.gov.tr günlük sayfası (`eskiler/…htm`), 27.06.2000 sonrası',
@@ -27,14 +27,9 @@ expl = {
     'Resmî Gazete metinlerindeki tarih–sayı atfı': "Künye okunamadı; sonraki Resmî Gazete metinlerindeki atıftan",
     'künyedeki haftanın günü + komşu sayılar (künyedeki gün rakamı hatalı/kırık)': 'Künyedeki gün rakamı baskı hatası/kırık; künyedeki haftanın günü ve komşu sayılardan (gerekçe `not` kolonunda)',
 }
-f = lambda x: f'{x:,}'.replace(',', '.')
+f = bicim_sayi
 # data/resmi_gazete_sayilari.json'daki kısa kodlar (scripts/merge.py TAG / scripts/yerel_tamamla.py ETIKET ile aynı eşleme)
-kod = {'künyedeki haftanın günü + komşu sayılar (künyedeki gün rakamı hatalı/kırık)': 'kunye_duzeltme', 'Resmî Gazete metinlerindeki tarih–sayı atfı': 'rg_atif',
-       'TBMM kanun/karar kaydı (Resmî Gazete tarih ve sayısı)': 'tbmm', 'başka resmî metinlerde geçen tarih–sayı atfı': 'web_atif',
-       'aynı sayının mükerrer nüshasının künyesi': 'muk_kunye', 'resmî site günlük sayfası': 'eskiler',
-       'arşiv PDF künyesi (OCR + haftanın günü kontrolü)': 'arsiv_ocr', 'arşiv PDF künyesi (görsel okuma)': 'visual',
-       'komşu sayılardan kesin çıkarım': 'arsiv_infer', 'asıl sayının tarihi': 'arsiv_muk', 'Lexpera günlük listesi': 'lexpera',
-       'komşu sayılardan tahmin (kesin değil)': 'tahmin'}
+kod = {e['etiket']: e['kod'] for e in json.load(open(f'{REPO}/data/sozluk.json', encoding='utf-8'))['tarih_kaynagi']}
 rows = '\n'.join(f'| {k} | `{kod.get(k, "")}` | {f(v)} | {expl.get(k, "")} |' for k, v in sorted(s['tarih_kaynagi_dagilimi'].items(), key=lambda x: -x[1]))
 tah = s['tahmini_tarihli_sayilar']
 two = sum(1 for n, d, r in tah if r and (datetime.date.fromisoformat(r[1]) - datetime.date.fromisoformat(r[0])).days == 2)
