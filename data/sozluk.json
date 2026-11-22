@@ -1,0 +1,125 @@
+{
+  "_aciklama": "tarih_kaynagi sözlüğü: listedeki her geçerli etiketin tek kaynağı. kod: data/resmi_gazete_sayilari.json'daki kısa kod; etiket: CSV'deki uzun etiket (scripts/yerel_tamamla.py ETIKET buradan yüklenir); kisa: arayüzdeki kısa ad; cumle: sayı sayfasındaki «Tarih nasıl belirlendi?» cümlesi; cip: yalnızca istisnai durumlarda gösterilen kelime işareti (null: işaret yok); harf: yoğun masaüstü tablosundaki harf işareti; en: İngilizce karşılık; sira: arayüzdeki sıralama. Liste sırası scripts/yerel_tamamla.py'deki eski ETIKET sırasıdır; değiştirmeyin, yeni etiket sona eklenir.",
+  "tarih_kaynagi": [
+    {
+      "kod": "kunye_duzeltme",
+      "etiket": "künyedeki haftanın günü + komşu sayılar (künyedeki gün rakamı hatalı/kırık)",
+      "kisa": "çıkarım (künyedeki gün adı)",
+      "cumle": "Künyedeki gün rakamı hatalı ya da kırık basılmış; tarih, künyedeki gün adı ile önceki ve sonraki sayılardan çıkarıldı.",
+      "cip": "çıkarım",
+      "harf": "Ç",
+      "en": "inferred from the printed weekday and the neighbouring issues (day number misprinted or broken)",
+      "sira": 7
+    },
+    {
+      "kod": "rg_atif",
+      "etiket": "Resmî Gazete metinlerindeki tarih–sayı atfı",
+      "kisa": "RG metin atfı",
+      "cumle": "Künye okunamadı; tarih, sonraki Resmî Gazete metinlerinde bu sayıya yapılan tarih–sayı atfından alındı.",
+      "cip": "atıftan",
+      "harf": "A",
+      "en": "date–number citation in later Official Gazette texts",
+      "sira": 9
+    },
+    {
+      "kod": "tbmm",
+      "etiket": "TBMM kanun/karar kaydı (Resmî Gazete tarih ve sayısı)",
+      "kisa": "çıkarım (TBMM kaydı)",
+      "cumle": "Künyede gün rakamı okunamadı; tarih, TBMM kaydındaki Resmî Gazete tarih ve sayısından alındı ve künyedeki gün adı ile komşu sayılarla denetlendi.",
+      "cip": "çıkarım",
+      "harf": "Ç",
+      "en": "Grand National Assembly (TBMM) record of the gazette date and number",
+      "sira": 8
+    },
+    {
+      "kod": "web_atif",
+      "etiket": "başka resmî metinlerde geçen tarih–sayı atfı",
+      "kisa": "resmî metin atfı",
+      "cumle": "Künye okunamadı; tarih, başka resmî metinlerde bu sayıya yapılan tarih–sayı atfından alındı.",
+      "cip": "atıftan",
+      "harf": "A",
+      "en": "date–number citation in other official texts",
+      "sira": 10
+    },
+    {
+      "kod": "muk_kunye",
+      "etiket": "aynı sayının mükerrer nüshasının künyesi",
+      "kisa": "mükerrerin künyesi",
+      "cumle": "Asıl sayının PDF'i okunamadı; tarih, aynı numaralı mükerrerin künyesinden okundu.",
+      "cip": null,
+      "harf": null,
+      "en": "masthead of the same-numbered extra edition (mükerrer)",
+      "sira": 5
+    },
+    {
+      "kod": "eskiler",
+      "etiket": "resmî site günlük sayfası",
+      "kisa": "resmî günlük sayfa",
+      "cumle": "Tarih, resmigazete.gov.tr'nin o güne ait günlük sayfasından alındı.",
+      "cip": null,
+      "harf": null,
+      "en": "official daily page on resmigazete.gov.tr",
+      "sira": 1
+    },
+    {
+      "kod": "arsiv_ocr",
+      "etiket": "arşiv PDF künyesi (OCR + haftanın günü kontrolü)",
+      "kisa": "künye (OCR)",
+      "cumle": "Tarih, arşiv PDF'inin künyesinden OCR ile okundu ve künyede basılı gün adıyla denetlendi.",
+      "cip": null,
+      "harf": null,
+      "en": "masthead of the archive PDF, read by OCR and checked against the printed weekday",
+      "sira": 2
+    },
+    {
+      "kod": "visual",
+      "etiket": "arşiv PDF künyesi (görsel okuma)",
+      "kisa": "görsel okuma",
+      "cumle": "Tarih, arşiv PDF'inin künye görüntüsünden görsel olarak okundu (Claude modelleriyle); okuma, basılı gün adı ve komşu sayılarla denetlendi.",
+      "cip": "görsel okuma",
+      "harf": "G",
+      "en": "masthead image of the archive PDF, read visually by AI models (Claude)",
+      "sira": 3
+    },
+    {
+      "kod": "arsiv_infer",
+      "etiket": "komşu sayılardan kesin çıkarım",
+      "kisa": "çıkarım (komşu sayılar)",
+      "cumle": "Künyede tarih eksiksiz basılı değil; künyedeki gün adı ile önceki ve sonraki sayılar tek bir tarihe izin veriyor.",
+      "cip": "çıkarım",
+      "harf": "Ç",
+      "en": "exact inference from the printed weekday and the neighbouring issues",
+      "sira": 6
+    },
+    {
+      "kod": "arsiv_muk",
+      "etiket": "asıl sayının tarihi",
+      "kisa": "asıl sayının tarihi",
+      "cumle": "Mükerrer; tarih aynı numaralı asıl sayıdan alındı.",
+      "cip": null,
+      "harf": null,
+      "en": "extra edition (mükerrer); date taken from the regular issue with the same number",
+      "sira": 4
+    },
+    {
+      "kod": "lexpera",
+      "etiket": "Lexpera günlük listesi",
+      "kisa": "Lexpera listesi",
+      "cumle": "Tarih, Lexpera'nın günlük Resmî Gazete listesinden alındı.",
+      "cip": "dış liste",
+      "harf": "L",
+      "en": "Lexpera's daily list of the Official Gazette",
+      "sira": 11
+    },
+    {
+      "kod": "tahmin",
+      "etiket": "komşu sayılardan tahmin (kesin değil)",
+      "kisa": "yaklaşık tarih",
+      "cumle": "PDF okunamadı; tarih komşu sayılardan yaklaşık olarak belirlendi, olası aralık listedeki notta.",
+      "cip": "yaklaşık",
+      "harf": "Y",
+      "en": "approximate date from the neighbouring issues (PDF could not be read)",
+      "sira": 12
+    }
+  ]
+}

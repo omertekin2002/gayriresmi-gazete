@@ -77,14 +77,11 @@ UA = 'Mozilla/5.0 (compatible; gayriresmi-gazete veri derleme)'
 GUN = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar']
 GUN_NO = {fold(g): i for i, g in enumerate(GUN)}
 
-# tarih_kaynagi: JSON'daki kod ↔ CSV'deki etiket (scripts/merge.py ile aynı)
-ETIKET = {
-    'kunye_duzeltme': 'künyedeki haftanın günü + komşu sayılar (künyedeki gün rakamı hatalı/kırık)',
-    'rg_atif': 'Resmî Gazete metinlerindeki tarih–sayı atfı', 'tbmm': 'TBMM kanun/karar kaydı (Resmî Gazete tarih ve sayısı)',
-    'web_atif': 'başka resmî metinlerde geçen tarih–sayı atfı', 'muk_kunye': 'aynı sayının mükerrer nüshasının künyesi',
-    'eskiler': 'resmî site günlük sayfası', 'arsiv_ocr': 'arşiv PDF künyesi (OCR + haftanın günü kontrolü)',
-    'visual': 'arşiv PDF künyesi (görsel okuma)', 'arsiv_infer': 'komşu sayılardan kesin çıkarım', 'arsiv_muk': 'asıl sayının tarihi',
-    'lexpera': 'Lexpera günlük listesi', 'tahmin': 'komşu sayılardan tahmin (kesin değil)'}
+# tarih_kaynagi: JSON'daki kod ↔ CSV'deki etiket (scripts/merge.py ile aynı). Tek kaynak data/sozluk.json: arayüz adları,
+# açıklama cümleleri ve işaretler de oradadır. Yeni bir etiket gerekirse data/sozluk.json'a eklenir (sona).
+SOZLUK = os.path.join(REPO, 'data', 'sozluk.json')
+with open(SOZLUK, encoding='utf-8') as _f:
+    ETIKET = {_k['kod']: _k['etiket'] for _k in json.load(_f)['tarih_kaynagi']}
 KOD = {v: k for k, v in ETIKET.items()}
 ATIF_KODLARI = ('tbmm', 'rg_atif', 'muk_kunye')
 BUYUK_NOT = 'sınırını aştığı için indirilemedi'
