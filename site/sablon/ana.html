@@ -1,0 +1,29 @@
+<section class="giris">
+  <h1>Resmî Gazete'nin her sayısı</h1>
+  <p class="ikincil">$kapsam: her asıl sayı ve mükerrer için tarih, sayı, resmî bağlantı ve kopyalanabilir atıf.</p>
+  <form id="bul" class="bul-form" action="$onek/ara/" method="get" role="search">
+    <label for="q">Sayı, tarih ya da atıf</label>
+    <div class="bul-satir">
+      <input id="q" name="q" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" aria-describedby="ornekler" aria-controls="yanitlar">
+      <button type="submit">Bul</button>
+    </div>
+    <p class="ornekler" id="ornekler">ör. $ornekler</p>
+  </form>
+  <div id="yanitlar" class="yanitlar" role="status" aria-live="polite"></div>
+</section>
+<section class="kart" aria-labelledby="h-durum">
+  <h2 id="h-durum" class="gizli">Listenin durumu</h2>
+  <p class="durum-satiri">$durum</p>
+  <p id="tazelik" class="tazelik" hidden></p>
+  <p>Daha yeni sayılar için: <a href="https://www.resmigazete.gov.tr/">resmigazete.gov.tr</a></p>
+  <div class="dugmeler"><a class="dugme" href="$onek/son/">Listedeki son sayı</a><a class="dugme" href="$onek/yil/">Yıllar</a></div>
+</section>
+<section class="kart" aria-labelledby="h-son">
+  <h2 id="h-son">Son eklenenler</h2>
+  <ul class="son-liste">$son_liste</ul>
+  <p><a href="$onek/yil/$son_yil/">$son_yil yılının bütün sayıları</a></p>
+</section>
+<section class="kart" aria-labelledby="h-nasil">
+  <h2 id="h-nasil">Nasıl biliyoruz?</h2>
+  $nasil
+</section>
