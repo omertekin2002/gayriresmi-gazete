@@ -108,7 +108,7 @@ class Site:
         metin = self.sablon.substitute(
             baslik=h(baslik), aciklama=h(aciklama), robots='<meta name="robots" content="noindex">\n' if noindex else '',
             kanonik_blok=kb, onek=self.onek, css_surum=self.css_surum, ek_bas=ek_bas, govde=govde, surum=self.surum,
-            depo_url=h(self.depo), betikler=betikler, govde_sinifi=govde_sinifi)
+            depo_url=h(self.depo), betikler=betikler, govde_sinifi=govde_sinifi, lisans_kisa=self.lisans_kisa())
         self.yaz(dosya or self.dosya_yolu(url_yolu), metin, tur)
         if noindex:
             self.noindex.add(url_yolu)
@@ -473,6 +473,8 @@ class Site:
                                   ornekler=orn_html, durum=durum, son_liste=''.join(son), son_yil=v.son_tarih[:4], nasil='\n'.join(nasil))
         jsonld = {'@context': 'https://schema.org', '@type': 'WebSite', 'name': 'Gayriresmî Gazete', 'url': self.mutlak('/'),
                   'inLanguage': 'tr', 'description': "Resmî Gazete'nin sayı ve tarih dizini. Resmî değildir."}
+        if (self.ayar.get('lisans') or {}).get('url'):
+            jsonld['license'] = self.ayar['lisans']['url']
         self.sayfa('/', 'Gayriresmî Gazete (resmî değildir): Resmî Gazete sayı ve tarih dizini',
                    f"Resmî Gazete'nin {O.tarih_uzun(v.ilk_tarih)} – {O.tarih_uzun(v.son_tarih)} arasındaki her sayısı ve mükerreri: "
                    "tarih, sayı, resmî bağlantı ve atıf. Resmî değildir.", govde, 'diger', betikler=self.veri_betigi(),
@@ -511,12 +513,7 @@ class Site:
 
     def hakkinda_sayfasi(self):
         v = self.v
-        lis = self.ayar.get('lisans')
-        if lis:
-            lisans = f'Veri: {h(lis.get("veri", ""))} · Kod: {h(lis.get("kod", ""))}' + (
-                f' (<a href="{h(lis["url"])}">ayrıntı</a>)' if lis.get('url') else '')
-        else:
-            lisans = 'Lisans henüz belirlenmedi.'
+        lisans = self.lisans_metni()
         bakim = {'etkin': f'Etkin. Liste elle, Türkiye\'den ve düzensiz aralıklarla güncellenir; son güncelleme {O.tarih_nokta(v.olusturma)}, '
                           f'listedeki son sayı {v.son_sayi} ({O.tarih_nokta(v.son_tarih)}).',
                  'sinirli': f'Sınırlı. Liste artık düzenli güncellenmiyor; {O.tarih_nokta(v.son_tarih)} tarihine kadarki sayılar için tarihli '
@@ -526,6 +523,37 @@ class Site:
                                   gunluk_bas=O.tarih_nokta(v.gunluk_baslangic))
         self.sayfa('/hakkinda/', 'Hakkında' + UNLEM, 'Gayriresmî Gazete nedir, kim yürütür, nasıl güncellenir. Resmî değildir.',
                    govde, 'diger', harita='genel')
+
+    def lisans_adi(self):
+        lis = self.ayar.get('lisans') or {}
+        if not lis:
+            return ''
+        return lis['veri'] if lis.get('veri') == lis.get('kod') else f'veri {lis.get("veri", "")} · kod {lis.get("kod", "")}'
+
+    def lisans_kisa(self):
+        """Alt bilgideki lisans parçası (lisans belirlenmemişse boş)."""
+        lis = self.ayar.get('lisans') or {}
+        if not lis:
+            return ''
+        ad = h(self.lisans_adi())
+        return ' · Lisans: ' + (f'<a href="{h(lis["url"])}">{ad}</a>' if lis.get('url') else ad)
+
+    def lisans_metni(self):
+        lis = self.ayar.get('lisans') or {}
+        if not lis:
+            return '<p>Lisans henüz belirlenmedi.</p>'
+        ad = h(self.lisans_adi())
+        kamu = lis.get('veri') == lis.get('kod') and str(lis.get('veri', '')).startswith('CC0')
+        p = [f'<p>Liste, sitenin metinleri ve kod: <b>{ad}</b>' + (f' (<a href="{h(lis["url"])}">lisans metni</a>)' if lis.get('url') else '') + '.']
+        if kamu:
+            p[0] += (' Bakımcı bu çalışmadaki kendi haklarından vazgeçmiştir: herkes her amaçla, izin almadan kopyalayabilir, '
+                     'değiştirebilir ve dağıtabilir. Kaynak göstermek zorunlu değildir; gösterirseniz sayı sayfalarındaki '
+                     '«Bu kayıt» biçimini kullanabilirsiniz.')
+        p[0] += '</p>'
+        p.append('<p class="kucuk">Lisans yalnızca bakımcının kendi haklarını kapsar. Başka kaynaklardan alınan içerik (gazete '
+                 'sayfalarının OCR metni, TBMM ve Lexpera kayıtlarından gelen bilgiler) kendi hukuki durumunu korur; Resmî Gazete '
+                 'metninin kendisi için resmigazete.gov.tr esastır.</p>')
+        return '\n  '.join(p)
 
     # ------------------------------------------------------------ harita, robots, varlıklar
     def haritalar(self):

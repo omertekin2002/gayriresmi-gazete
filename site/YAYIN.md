@@ -13,11 +13,11 @@ python3 scripts/site_uret.py --onizle 8000    # _site/'ı http://localhost:8000/
 
 Günlük güncelleme rutini: `scripts/guncelle.sh` (yeni sayılar → site denetimi → commit → onaylı push).
 
-## Bekleyen kararlar (site/ayarlar.json)
+## Kararlar (site/ayarlar.json)
 
 | Karar | Ayar | Şu anki durum |
 |---|---|---|
-| Veri ve kod lisansı (+ `kanit/` istisnası, Zenodo) | `lisans` | boş: sayfalar «Lisans henüz belirlenmedi» diyor |
+| Lisans | `lisans` | **karar verildi:** depodaki her şey CC0 1.0 (`LICENSE`); başka kaynaklardan alınan içerik kendi hukuki durumunu korur (README «Lisans» bölümü) |
 | Alan adı | `kok_url` | boş: kanonik bağlantılar `http://localhost:8000` gösteriyor |
 | Mükerrer atıf kuralı | `mukerrer_atif_kurali` | `baskiyi_izle` (araştırmanın önerisi); `hep_sira` da hazır |
 | İngilizce katman | `ingilizce_katman` | kapalı |
