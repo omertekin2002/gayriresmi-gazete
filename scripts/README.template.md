@@ -1,6 +1,6 @@
 # Gayriresmî Gazete
 
-T.C. Resmî Gazete'nin bugüne kadar yayımlanmış **bütün sayılarının** kronolojik listesi:
+T.C. Resmî Gazete'nin yayımlanmış **bütün sayılarının** kronolojik listesi:
 7 Şubat 1921'de *Ceride-i Resmiye* adıyla çıkan 1 numaralı sayıdan, {SON} tarihli {SON_SAYI} sayılı Resmî Gazete'ye kadar.
 
 | | |
@@ -64,7 +64,7 @@ denenerek mükerrer nüshalar arandı. Tarih, PDF'in ilk sayfasındaki künyeden
 - İlk derlemede OCR'ın kesin bir tarih vermediği 1.828 künye görüntü olarak (Claude modelleriyle) okundu. Okunan tarih,
   künyedeki haftanın günü ve sayı sırasıyla tutuyorsa kabul edildi. Basılı sayı numarası bunların 1.808'inde okunan değerle
   aynı; 2'sinde (9345, 9792) görüntüye yeniden bakılınca doğru çıktı; 18'inde numaranın bir hanesi baskıda kırık, silik ya da
-  yanlış basılmış; ayrıca 9870'te gün adı silik (hepsinin açıklaması `not` kolonunda). Bugün `tarih_kaynagi` değeri görsel
+  yanlış basılmış; ayrıca 9870'te gün adı silik (hepsinin açıklaması `not` kolonunda). Listede `tarih_kaynagi` değeri görsel
   okuma olan {GORSEL} satırın geri kalanı, yerel tamamlamada görüntüden okunan künyelerdir.
 - **Bağımsız denetim:** OCR ile tarihlendirilmiş sayılardan rastgele seçilen 210 sayı ayrıca görsel olarak okundu;
   209'u birebir tuttu, 1'i düşük güvenle okunduğu için kabul edilmedi (hatalı tarih çıkmadı).
@@ -103,7 +103,7 @@ denenerek mükerrer nüshalar arandı. Tarih, PDF'in ilk sayfasındaki künyeden
   (baskısı kusurlu olup OCR'ın ya da okuyucunun yine de doğru okuduğu künyeler, 5180 ve 23494 dışında, bu listede yoktur) ve
   hanesi kusurlu olduğu hâlde okuyucuların çoğunun doğru okuduğu künyelere açıklama düşülmedi (ayrıntı [`EKSIKLER.md`](EKSIKLER.md)'de).
 
-**Haziran 2000 – bugün (Sayı 24092 → {SON_SAYI}): günlük sayfalar.** {GUN_SAYISI} günün her biri için
+**Haziran 2000 – {SON} (Sayı 24092 → {SON_SAYI}): günlük sayfalar.** {GUN_SAYISI} günün her biri için
 `eskiler/YYYY/AA/YYYYAAGG.htm` sayfası ve `...M1.htm`, `M2.htm` … mükerrer sayfaları kontrol edildi.
 
 **Çapraz kontrol.** 1 Ocak 2014 – 31 Ekim 2026 için Lexpera'nın günlük Resmî Gazete listesi ayrıca tarandı: asıl sayıların
@@ -148,7 +148,7 @@ aralığında (24092–24095 ve mükerrerleri) arşiv PDF'lerinden okunan tarihl
 
 İlk derlemede PDF'i açılamayan 105 sayının tarihi bu atıflardan (61 TBMM kaydı, 22 Resmî Gazete atfı) ve aynı numaralı
 mükerrerin künyesinden (22) alınmıştı; yerel tamamlamada hepsinin künyesi okundu ve {ATIF_KUNYE_AYNI} tanesinde aynı tarih çıktı.
-Bugün tarihi atıfa dayanan {TBMM_COZ} sayı var: 293. Künyesinde (çevriyazıda da Osmanlıca aslında da) gün rakamı basılı değil;
+Listede tarihi atıfa dayanan {TBMM_COZ} sayı var: 293. Künyesinde (çevriyazıda da Osmanlıca aslında da) gün rakamı basılı değil;
 9 Şubat 1926 tarihi üç TBMM kaydından geliyor, künyedeki «Salı» ve komşu sayılar (292: 8 Şubat, 294: 10 Şubat) aynı günü veriyor.
 
 ### `tarih_kaynagi` değerleri
@@ -251,7 +251,7 @@ büyük dosyanın da hepsinin künyesi dosya adındaki sayıyı taşıyor (15873
 | `parse_era2.py` | Günlük sayfa sonuçlarını normalize eder, ardışıklık kontrolü yapar |
 | `lexpera_scrape.py`, `parse_era3.py` | Lexpera çapraz kontrolü |
 | `tbmm_citations.py`, `mine_citations.py`, `citations.py`, `adjudicate.py` | TBMM kayıtlarından ve metinlerden tarih–sayı atıflarını toplar, listeyle karşılaştırır (`kanit/tbmm_*.jsonl.gz`'deki ham kayıtları `tbmm_citations.py` indirir) |
-| `merge.py`, `build_outputs.py` | Yalnızca ilk derlemede: kaynakları birleştirir, doğrular ve `data/` dosyalarını yazar. Girdileri depoda yok ve yerel tamamlamanın okumalarını bilmezler; bugünkü listeyi üretmezler, listeyi artık `yerel_tamamla.py` yazar |
+| `merge.py`, `build_outputs.py` | Yalnızca ilk derlemede: kaynakları birleştirir, doğrular ve `data/` dosyalarını yazar. Girdileri depoda yok ve yerel tamamlamanın okumalarını bilmezler; güncel listeyi üretmezler, listeyi artık `yerel_tamamla.py` yazar |
 | `yerel_tamamla.py` | Siteye doğrudan erişilebilen bir bilgisayardan çalışır: yeni sayıları ekler (`yeni`), büyük PDF'leri indirip künyelerini okur, okumaları listeye işler, mükerrer yoklamaları yapar. Kasım 2026'daki tamamlama bununla yapıldı |
 | `atif_dogrula.py` | TBMM ve Resmî Gazete metni karşılaştırmasının dokuz sayısını (`--detail` ile ayrıntı listelerini de) depodaki kanıt dosyalarından yeniden hesaplar; hiçbir dosyaya yazmaz. `data/dogrulama_raporu.json` → `atif_dogrulama` bloğunu `yerel_tamamla.py` listeyi her yazışında bu betiğin sonucuyla ve kendi hesapladığı sayılarla (atıftan ya da tahminden künyeye geçen tarihler, `tarih_kaynagi` dağılımı) yeniden yazar |
 | `render_readme.py`, `build_artifact.py` | Bu README'yi ve tek sayfalık HTML görünümünü üretir |

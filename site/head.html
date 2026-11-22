@@ -7,8 +7,8 @@
 <style>
 /* Layout: one reading column — a ledger. Header with the count, a yearly bar chart, then a per-year register of every issue. */
 :root {
-  --bg: #f3f4f5; --surface: #ffffff; --ink: #15181c; --ink-2: #474d55; --muted: #6c737c; --rule: #dde0e4; --rule-2: #eceef1;
-  --accent: #1d5c8c; --accent-ink: #ffffff; --s1: #2a78d6; --s2: #eb6834; --warn: #fab219; --warn-ink: #6b4a00; --warn-bg: #fff4d6;
+  --bg: #f3f4f5; --surface: #ffffff; --ink: #15181c; --ink-2: #474d55; --muted: #666d76; --rule: #dde0e4; --rule-2: #eceef1;
+  --accent: #1d5c8c; --accent-ink: #ffffff; --s1: #2a78d6; --s2: #b4532a; --warn: #fab219; --warn-ink: #6b4a00; --warn-bg: #fff4d6;
   --hl: #fff2b8;
   --f-display: "Source Serif 4", Georgia, "Times New Roman", serif;
   --f-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -28,7 +28,7 @@ a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible
 h1, h2 { font-family: var(--f-display); font-weight: 700; text-wrap: balance; margin: 0; letter-spacing: -0.01em; }
 h1 { font-size: clamp(30px, 5vw, 44px); line-height: 1.08; }
 h2 { font-size: 21px; line-height: 1.25; }
-.eyebrow { font: 500 12px/1 var(--f-mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.eyebrow { font: 500 12px/1 var(--f-mono); letter-spacing: 0.04em; color: var(--muted); }
 header { display: flex; flex-direction: column; gap: 12px; }
 .lede { max-width: 68ch; color: var(--ink-2); margin: 0; }
 .facts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 4px 0 0; padding: 12px 0 0; border-top: 1px solid var(--rule); font-family: var(--f-mono); font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
@@ -63,7 +63,7 @@ button:hover { border-color: var(--muted); }
 .status { font-size: 13px; color: var(--ink-2); min-height: 20px; font-variant-numeric: tabular-nums; }
 .tbl-wrap { overflow-x: auto; border-top: 1px solid var(--rule); }
 table { border-collapse: collapse; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
-th { text-align: left; font: 500 12px var(--f-mono); letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); padding: 10px 10px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; position: sticky; top: 0; background: var(--surface); }
+th { text-align: left; font: 500 12px var(--f-mono); letter-spacing: 0.02em; color: var(--muted); padding: 10px 10px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; position: sticky; top: 0; background: var(--surface); }
 td { padding: 8px 10px; border-bottom: 1px solid var(--rule-2); vertical-align: top; }
 td.num, td.date { font-family: var(--f-mono); white-space: nowrap; }
 td.num { font-weight: 500; }
