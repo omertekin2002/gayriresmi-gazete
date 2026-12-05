@@ -1,8 +1,9 @@
 # Sitenin yayımlanması
 
 Site `scripts/site_uret.py` ile `_site/` dizinine üretilir; bu dizin git'e girmez. `main`'e her push'ta
-`.github/workflows/site.yml` siteyi üretir ve derleme kapılarını çalıştırır; GitHub Pages açıksa siteyi yayımlar.
-Pages açılana kadar hiçbir şey yayımlanmaz.
+`.github/workflows/site.yml` siteyi üretir, derleme kapılarını çalıştırır ve GitHub Pages'e yayımlar.
+
+**Yayında:** <https://omertekin2002.github.io/gayriresmi-gazete/> (Pages 06.12.2026'da açıldı; özel alan adı yok).
 
 ## Yerelde
 
@@ -27,9 +28,10 @@ Günlük güncelleme rutini: `scripts/guncelle.sh` (yeni sayılar → site denet
 ## Yayından önce (araştırma raporu §8 Aşama 0 ve §9)
 
 1. Kararlar verilir, `site/ayarlar.json` doldurulur.
-2. **Tam boyutlu deneme yayını:** gerçek Actions + Pages hattından yaklaşık 41.000 dosyalık bir deneme (ya da gerçek `_site/`)
-   yayımlanır ve süresi ölçülür. GitHub Pages 10 dakikayı aşan yayınları keser. Derleme raporu dosya adedini ve boyutunu yazar (22.11.2026 itibarıyla yaklaşık 41 bin dosya, 250 MB).
-3. Ölçüm uygunsa adres şeması (`/sayi/{n}/`, `/sayi/{n}-m{k}/`, `/tarih/{yyyy-aa-gg}/`, `/yil/{yyyy}/`) dondurulur.
+2. ~~**Tam boyutlu deneme yayını**~~ **ölçüldü (06.12.2026):** gerçek site, 40.770 dosya (≈274 MB; yüklenen sıkıştırılmış
+   paket ≈13 MB). Bütün çalışma 1 dk 21 sn: üretim + derleme kapıları ≈1 dk, `deploy-pages` adımı 13 sn. GitHub Pages'in
+   10 dakikalık sınırının çok altında; isteğe bağlı `/tarih/` kısayolları (yayın günleri için) eklenebilir.
+3. Ölçüm uygun çıktı; özel alan adı kararından sonra adres şeması (`/sayi/{n}/`, `/sayi/{n}-m{k}/`, `/tarih/{yyyy-aa-gg}/`, `/yil/{yyyy}/`) dondurulur.
 4. Erişim en az üç Türk servis sağlayıcısında (Türk Telekom, Turkcell, Vodafone TR ya da TurkNet) denenir.
 5. Yayına hazırlık listesi: lisans var; başlık, og:title ve kopyalanan atıflarda «resmî değildir» var (derleme kapısı denetliyor);
    adres şeması donduruldu; deneme yayını ölçüldü; tazelik damgası ve 7 günlük uyarı çalışıyor; «bugün» yok (derleme kapısı);
@@ -44,9 +46,8 @@ Günlük güncelleme rutini: `scripts/guncelle.sh` (yeni sayılar → site denet
 - **Kök adres:** Pages ayarından gelir (`actions/configure-pages` → `base_url`). Proje sayfasında
   `https://omertekin2002.github.io/gayriresmi-gazete`, özel alan adı tanımlanınca o adres; bütün iç bağlantılar bu yola göre
   üretilir. CI'da `site/ayarlar.json` içindeki `kok_url`'yi geçersiz kılar.
-- **Pages'i açmak:** Settings → Pages → Build and deployment → Source: «GitHub Actions», sonra Actions → site → Run workflow.
-  Site herkese açık olur. İlk yayının süresi tam boyutlu deneme ölçümüdür (GitHub 10 dakikayı aşan yayınları keser): deploy
-  işinin süresine bakın.
+- **Pages:** açık (Settings → Pages → Source: «GitHub Actions»). Elle yeniden yayın: Actions → site → Run workflow.
+  Özel alan adı Settings → Pages → Custom domain'den tanımlanır; sonraki çalışma bütün bağlantıları o adrese göre üretir.
 - **Proje sayfasında bilinen sınır:** `robots.txt` alan adının kökünde olmadığı için dikkate alınmaz; sayfa başına `noindex`
   etiketleri yine çalışır. Özel alan adıyla bu sorun kalkar.
 
