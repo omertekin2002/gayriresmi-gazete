@@ -260,10 +260,14 @@ büyük dosyanın da hepsinin künyesi dosya adındaki sayıyı taşıyor (15873
 | `merge.py`, `build_outputs.py` | Yalnızca ilk derlemede: kaynakları birleştirir, doğrular ve `data/` dosyalarını yazar. Girdileri depoda yok ve yerel tamamlamanın okumalarını bilmezler; güncel listeyi üretmezler, listeyi artık `yerel_tamamla.py` yazar |
 | `yerel_tamamla.py` | Siteye doğrudan erişilebilen bir bilgisayardan çalışır: yeni sayıları ekler (`yeni`), büyük PDF'leri indirip künyelerini okur, okumaları listeye işler, mükerrer yoklamaları yapar. Kasım 2026'daki tamamlama bununla yapıldı |
 | `atif_dogrula.py` | TBMM ve Resmî Gazete metni karşılaştırmasının dokuz sayısını (`--detail` ile ayrıntı listelerini de) depodaki kanıt dosyalarından yeniden hesaplar; hiçbir dosyaya yazmaz. `data/dogrulama_raporu.json` → `atif_dogrulama` bloğunu `yerel_tamamla.py` listeyi her yazışında bu betiğin sonucuyla ve kendi hesapladığı sayılarla (atıftan ya da tahminden künyeye geçen tarihler, `tarih_kaynagi` dağılımı) yeniden yazar |
+| `guncelle.sh` | Bakımcının tek komutluk günlük rutini: `yerel_tamamla.py yeni`, site denetimi, commit (`data/`, `kanit/`, README), push. `--otomatik` ile gözetimsiz çalışır: önce `git pull`, sorusuz push, durursa uyarı (`yerel/guncelle.log`) |
+| `zamanla.sh` | `guncelle.sh --otomatik`'i sürekli açık bir Linux (Ubuntu) bilgisayarda her gün çalışacak biçimde systemd kullanıcı zamanlayıcısı olarak kurar (`kur`, `durum`, `simdi`, `kaldir`) |
+| `site_uret.py`, `olgular.py` | Durağan siteyi (`_site/`) üretir ve derleme kapılarını çalıştırır; `olgular.py` site ve README rakamlarının tek kaynağıdır. Yayın: `.github/workflows/site.yml`, ayrıntı `site/YAYIN.md` |
 | `render_readme.py`, `build_artifact.py` | Bu README'yi ve tek sayfalık HTML görünümünü üretir |
 
-Listeyi güncel tutmak için siteye erişebilen bir bilgisayarda `python3 scripts/yerel_tamamla.py yeni` çalıştırmak yeterlidir
-(bkz. [`EKSIKLER.md`](EKSIKLER.md)); ilk derleme hattının ara dosyaları depoda değil, ham kanıtları `kanit/` dizininde.
+Listeyi güncel tutmak için siteye erişebilen (Türkiye'deki) bir bilgisayarda `scripts/guncelle.sh` çalıştırmak yeterlidir:
+`yerel_tamamla.py yeni` ile yeni sayıları ekler, siteyi denetler, commit atar ve gönderir; sürekli açık bir Linux bilgisayarda
+`scripts/zamanla.sh kur` bunu her gün kendiliğinden yapar (bkz. [`EKSIKLER.md`](EKSIKLER.md)); ilk derleme hattının ara dosyaları depoda değil, ham kanıtları `kanit/` dizininde.
 Kasım 2026'daki kör okumaların (`kanit/yerel_kor_okumalar.json.gz`), ikinci OCR'ın (tesseract) ve yıl denetiminin
 (`kanit/yerel_yil_okumalari.json.gz`) araçları da depoda yok, yalnızca sonuçları var; yıl denetiminden ve Kasım 2026'daki
 öbür incelemelerden çıkan `not` değişiklikleri CSV elle düzenlenip `python3 scripts/yerel_tamamla.py yeniden_yaz` çalıştırılarak işlendi (raporda
