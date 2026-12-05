@@ -1,0 +1,86 @@
+# Gayriresmî Gazete sitesi: main'e her push'ta (ilgili dosyalar değiştiyse) siteyi üretir, derleme kapılarını çalıştırır ve
+# GitHub Pages açıksa yayımlar. Pages kapalıysa yalnızca üretir ve denetler; yayımlama adımları atlanır (hata vermez).
+# Pages'i açmak: Settings → Pages → Build and deployment → Source: «GitHub Actions». Sonra bu iş akışını yeniden çalıştırın
+# (Actions → site → Run workflow). Kök adres Pages ayarından gelir (proje yolu ya da özel alan adı); site/ayarlar.json'daki
+# kok_url'yi geçersiz kılar. Ayrıntı: site/YAYIN.md.
+name: site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'data/**'
+      - 'kanit/**'
+      - 'site/**'
+      - 'scripts/site_uret.py'
+      - 'scripts/olgular.py'
+      - 'scripts/rgdate.py'
+      - '.github/workflows/site.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# GitHub'ın kendi örnek iş akışındaki gibi: süren bir yayın iptal edilmez, sıradaki onu bekler.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      pages_acik: ${{ steps.durum.outputs.acik }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: GitHub Pages açık mı?
+        id: durum
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api "repos/${{ github.repository }}/pages" > /dev/null 2>&1; then
+            echo "acik=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "acik=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::GitHub Pages bu depoda açık değil: site üretilip denetlenecek ama yayımlanmayacak (Settings → Pages → Source: GitHub Actions)."
+          fi
+
+      - name: Pages ayarlarını oku
+        id: pages
+        if: steps.durum.outputs.acik == 'true'
+        uses: actions/configure-pages@v6
+
+      - name: Siteyi üret ve derleme kapılarını çalıştır
+        env:
+          KOK_URL: ${{ steps.pages.outputs.base_url }}
+        run: |
+          if [ -n "$KOK_URL" ]; then
+            python3 scripts/site_uret.py --cikti _site --denetle --kok-url "$KOK_URL"
+          else
+            python3 scripts/site_uret.py --cikti _site --denetle
+          fi
+
+      - name: Site dosyalarını yükle
+        if: steps.durum.outputs.acik == 'true'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.pages_acik == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.yayin.outputs.page_url }}
+    steps:
+      - name: GitHub Pages'e yayımla
+        id: yayin
+        uses: actions/deploy-pages@v5

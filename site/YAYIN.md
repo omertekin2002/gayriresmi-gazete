@@ -1,7 +1,8 @@
-# Sitenin yayımlanması (henüz yapılmadı)
+# Sitenin yayımlanması
 
-Site `scripts/site_uret.py` ile `_site/` dizinine üretilir; bu dizin git'e girmez. Şu anda hiçbir yerde yayımlanmıyor ve
-depoda yayımlayan bir Actions iş akışı yok. Aşağıdaki adımlar sahibinin kararlarından sonra, sırasıyla yapılacak.
+Site `scripts/site_uret.py` ile `_site/` dizinine üretilir; bu dizin git'e girmez. `main`'e her push'ta
+`.github/workflows/site.yml` siteyi üretir ve derleme kapılarını çalıştırır; GitHub Pages açıksa siteyi yayımlar.
+Pages açılana kadar hiçbir şey yayımlanmaz.
 
 ## Yerelde
 
@@ -34,43 +35,20 @@ Günlük güncelleme rutini: `scripts/guncelle.sh` (yeni sayılar → site denet
    adres şeması donduruldu; deneme yayını ölçüldü; tazelik damgası ve 7 günlük uyarı çalışıyor; «bugün» yok (derleme kapısı);
    renk düzeltmeleri yapıldı; `/hakkinda/` var.
 
-Not: Site bir proje sayfası olarak (`kullanici.github.io/depo/`) yayımlanırsa `robots.txt` alan adının kökünde olmadığı için
-dikkate alınmaz; özel alan adıyla bu sorun yok. `kok_url`'deki yol öneki bütün iç bağlantılara kendiliğinden eklenir.
+## GitHub Pages iş akışı (`.github/workflows/site.yml`)
 
-## GitHub Pages iş akışı (taslak; sahibinin onayı olmadan depoya eklenmeyecek)
-
-Onaydan sonra `.github/workflows/site.yml` olarak eklenir ve depo ayarlarında Pages kaynağı «GitHub Actions» seçilir.
-Sürümler araştırma raporundaki (22.11.2026) en son sürümlerdir; eklemeden önce yeniden bakın.
-
-```yaml
-name: site
-on:
-  push:
-    branches: [main]
-    paths: ['data/**', 'kanit/**', 'site/**', 'scripts/site_uret.py', 'scripts/olgular.py', 'scripts/rgdate.py',
-            '.github/workflows/site.yml']
-  workflow_dispatch:
-permissions: { contents: read, pages: write, id-token: write }
-concurrency: { group: pages, cancel-in-progress: false }
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with: { python-version: '3.12' }
-      - run: python3 scripts/site_uret.py --cikti _site --denetle
-      - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
-        with: { path: _site }
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
-    steps:
-      - id: d
-        uses: actions/deploy-pages@v5
-```
+- **Ne zaman çalışır:** `main`'e push'ta, `data/`, `kanit/`, `site/`, `scripts/site_uret.py`, `scripts/olgular.py`,
+  `scripts/rgdate.py` ya da iş akışının kendisi değiştiyse; ayrıca Actions sekmesinden elle (Run workflow).
+- **Ne yapar:** Python 3.12 ile `site_uret.py --denetle` çalışır; bir kapı geçmezse yayın olmaz. Pages açıksa `_site/`
+  yüklenir ve yayımlanır; kapalıysa yalnızca üretim ve denetim yapılır, çalışma bir uyarı notuyla başarılı biter.
+- **Kök adres:** Pages ayarından gelir (`actions/configure-pages` → `base_url`). Proje sayfasında
+  `https://omertekin2002.github.io/gayriresmi-gazete`, özel alan adı tanımlanınca o adres; bütün iç bağlantılar bu yola göre
+  üretilir. CI'da `site/ayarlar.json` içindeki `kok_url`'yi geçersiz kılar.
+- **Pages'i açmak:** Settings → Pages → Build and deployment → Source: «GitHub Actions», sonra Actions → site → Run workflow.
+  Site herkese açık olur. İlk yayının süresi tam boyutlu deneme ölçümüdür (GitHub 10 dakikayı aşan yayınları keser): deploy
+  işinin süresine bakın.
+- **Proje sayfasında bilinen sınır:** `robots.txt` alan adının kökünde olmadığı için dikkate alınmaz; sayfa başına `noindex`
+  etiketleri yine çalışır. Özel alan adıyla bu sorun kalkar.
 
 Derleme kapılarından biri (JavaScript ayrıştırıcı örnekleri) `node` ister; GitHub'ın ubuntu çalıştırıcılarında var. `node`
 bulunmayan bir makinede bu kapı atlanır ve rapor bunu söyler.
