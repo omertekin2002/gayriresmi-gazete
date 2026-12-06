@@ -30,5 +30,11 @@
   {"q": "31.02.2001", "icerir": ["Böyle bir tarih yok"]},
   {"q": "5/3/1990", "icerir": ["Ay/gün olarak okunursa"]},
   {"q": "kanunusani 1925", "ilk_baglanti": "/yil/1925/#ocak"},
-  {"q": "zzz", "icerir": ["Bunu çözemedik"]}
+  {"q": "zzz", "icerir": ["Bunu çözemedik"]},
+  {"q": "RG 01.05.1927/588 M1", "sinif": "uyusur", "ilk_baglanti": "/sayi/588/#m1", "icerir": ["Sayı 588 · Mükerrer · 1 Mayıs 1927 Pazar"], "not": "asıl sayısından başka günde yayımlanan mükerrer, kendi tarihiyle (sitenin verdiği atıf)"},
+  {"q": "01.05.1927 tarihli ve 588 (Mükerrer) sayılı", "sinif": "uyusur", "ilk_baglanti": "/sayi/588/#m1", "icerir": ["28 Nisan 1927"]},
+  {"q": "01.05.1927/588", "sinif": "uyusur", "ilk_baglanti": "/sayi/588/#m1", "not": "sıra yazılmamış; o gün 588'in tek mükerreri var"},
+  {"q": "RG 28.04.1927/588 M1", "sinif": "uyusmaz", "ilk_baglanti": "/sayi/588/#m1", "icerir": ["588 Mükerrer → 1 Mayıs 1927 Pazar"], "not": "mükerrer asıl sayının tarihiyle anılmış"},
+  {"q": "588 M1", "kart_sayisi": 1, "ilk_baglanti": "/sayi/588/#m1", "icerir": ["Sayı 588 · Mükerrer · 1 Mayıs 1927 Pazar"]},
+  {"q": "09.07.2018 tarihli ve 30473 (Mükerrer) sayılı", "sinif": "uyusur", "ilk_baglanti": "/sayi/30473/#m1", "icerir": ["Sıra yazılmamış; bu numaranın 4 mükerreri var"]}
 ]

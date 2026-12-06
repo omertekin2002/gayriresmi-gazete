@@ -52,4 +52,5 @@ Günlük güncelleme rutini: `scripts/guncelle.sh` (yeni sayılar → site denet
   etiketleri yine çalışır. Özel alan adıyla bu sorun kalkar.
 
 Derleme kapılarından biri (JavaScript ayrıştırıcı örnekleri) `node` ister; GitHub'ın ubuntu çalıştırıcılarında var. `node`
-bulunmayan bir makinede bu kapı atlanır ve rapor bunu söyler.
+bulunmayan bir makinede bu kapı atlanır ve rapor bunu söyler. Aynı örnekler (`site/sinama/`) her PR'da
+`tests/test_bul.py` ile de sınanır (`.github/workflows/sinama.yml`); orada `node` yoksa sınama hata verir.
