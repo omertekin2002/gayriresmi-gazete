@@ -24,9 +24,10 @@
   function utc(iso) { return Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)); }
   function iso(t) { return new Date(t).toISOString().slice(0, 10); }
   function iki(n) { return (n < 10 ? '0' : '') + n; }
+  function yil4(y) { return ('000' + y).slice(-4); }   // ISO tarihte yıl hep dört hane (0999)
   function gecerli(y, m, d) { var t = Date.UTC(y, m - 1, d), x = new Date(t); return x.getUTCFullYear() === y && x.getUTCMonth() === m - 1 && x.getUTCDate() === d; }
   function haftaGunu(i) { return (new Date(utc(i)).getUTCDay() + 6) % 7; }
-  function uzun(i) { return +i.slice(8, 10) + ' ' + AY[+i.slice(5, 7) - 1] + ' ' + i.slice(0, 4); }
+  function uzun(i) { return +i.slice(8, 10) + ' ' + AY[+i.slice(5, 7) - 1] + ' ' + +i.slice(0, 4); }
   function gunlu(i) { return uzun(i) + ' ' + GUN[haftaGunu(i)]; }
   function nokta(i) { return i.slice(8, 10) + '.' + i.slice(5, 7) + '.' + i.slice(0, 4); }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -82,9 +83,9 @@
     if (m && t) kalan = q.replace(m[0], ' ');
     if (t) {
       if (t[0] >= V.rumi[0] && t[0] <= V.rumi[1]) { s.rumi = t[0]; t[0] += V.rumi[2]; }
-      if (gecerli(t[0], t[1], t[2])) s.tarih = t[0] + '-' + iki(t[1]) + '-' + iki(t[2]);
+      if (gecerli(t[0], t[1], t[2])) s.tarih = yil4(t[0]) + '-' + iki(t[1]) + '-' + iki(t[2]);
       else s.gecersiz = true;
-      if (alt && gecerli(alt[0], alt[1], alt[2])) s.alt = alt[0] + '-' + iki(alt[1]) + '-' + iki(alt[2]);
+      if (alt && gecerli(alt[0], alt[1], alt[2])) s.alt = yil4(alt[0]) + '-' + iki(alt[1]) + '-' + iki(alt[2]);
       var w = kalan.match(/\b(pazartesi|cumartesi|carsamba|persembe|pazar|sali|cuma)\b/);
       if (w) s.gun = GUN_KATLI.indexOf(w[1]);
     } else {
@@ -111,7 +112,7 @@
     var h = '<div class="yanit ' + (sinif || '') + '">' + govde;
     if (eylemler && eylemler.length) h += '<div class="eylemler">' + eylemler.map(function (e, i) {
       return '<a class="dugme' + (i ? '' : ' ana') + '" href="' + esc(e[1]) + '">' + esc(e[0]) + '</a>'; }).join('') + '</div>';
-    return { html: h + '</div>', href: eylemler && eylemler.length ? eylemler[0][1] : null };
+    return { html: h + '</div>', href: eylemler && eylemler.length ? eylemler[0][1] : null, sinif: sinif || '' };
   }
   function aileMetni(n, muk) {
     if (!muk) return 'Bu numarayla 1 yayın: asıl sayı.';
@@ -233,8 +234,76 @@
     return out;
   }
 
-  return { katla: katla, cozumle: cozumle, yanitlar: yanitlar, gunBilgisi: gunBilgisi, sayiTarihi: sayiTarihi,
-    tarihKarti: tarihKarti, sayiKarti: sayiKarti, yilKarti: yilKarti, sayiUrl: sayiUrl, utc: utc, nokta: nokta, bugunIst: bugunIst };
+  // ------------------------------------------------------------ metindeki atıflar (/denetle/; scripts/atif.py ayikla() ile aynı)
+  // Katlama karakter karakter yapılır ve her katlı karakterin özgün metindeki yeri tutulur: bas/son özgün metne göredir.
+  // Boşluklar tek ' ' olur ama sayıları korunur; kesme işaretleri "'" olur; ekler silinmez (desenler ekleri kendisi geçer).
+  function harfKatla(c) {
+    if (c === 'I' || c === 'İ') return 'i';
+    if (/\s/.test(c)) return ' ';
+    if (/[’‘ʼ`´]/.test(c)) return "'";
+    return c.toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i');
+  }
+  // Atıf yalnızca bir Resmî Gazete ibaresine bağlı tarih + sayıdır; «… tarihli ve 5237 sayılı Kanun» gibi atıflar alınmaz.
+  var A_TARIH = '\\b(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2} *\\. *\\d{1,2} *\\. *\\d{4}|\\d{1,2} */ *\\d{1,2} */ *\\d{4}|\\d{1,2} *- *\\d{1,2} *- *\\d{4}|' +
+    '\\d{1,2} *(?:\\. *)?(?:' + AY_RE + ')[a-z]* *,? *\\d{4})(?!\\d)';
+  var A_SAYI = '\\b\\d{1,6}(?!\\d)';
+  var A_MUK = "(?:\\d *\\.? *(?:'? *(?:inci|nci|uncu|ncu|nc|unci)\\b)? *)?mukerrer[a-z]*";
+  var A_RG = "(?:\\bresmi *gazete[a-z]*(?:'[a-z]+)?|\\br *\\. *g\\b\\.?(?:'[a-z]+)?|\\brg\\b(?:'[a-z]+)?|\\bceride-?i? *resmiye[a-z]*(?:'[a-z]+)?)";
+  // düzyazı: «12/10/2004 tarihli ve 25611 sayılı [Mükerrer] Resmî Gazete'de» → tarih, sayı, mükerrer (üç yerden biri)
+  var A_DUZ = new RegExp('(' + A_TARIH + ') *tarih(?:li|i)?\\b *,? *(?:ve +)?(' + A_SAYI + ')(?: *\\(? *(' + A_MUK + ') *\\)?)? *sayili\\b *' +
+    '(?:\\(? *(' + A_MUK + ') *\\)? *)?' + A_RG + '(?: *\\( *(' + A_MUK + ') *\\))?', 'g');
+  // künye: «RG 09.11.1982/17863 M1», «Resmî Gazete Tarihi: 10.12.2003 Sayısı: 25312» → tarih, sayı, M<k>, mükerrer
+  var A_KUNYE = new RegExp(A_RG + ' *[:,]? *(?:tarihi? *(?:ve *sayisi)? *:? *)?(' + A_TARIH + ') *(?:[,/;-] *)*(?:' + A_RG + ' *)?' +
+    '(?:(?:sayisi|sayi|no) *\\.? *:? *)?(' + A_SAYI + ')(?: *-? *m *([1-9])\\b| *\\(? *(' + A_MUK + ') *\\)?)?' +
+    '(?! *(?:sayi|numara|nolu|no\\b|kanun|\\.? *(?:madde|fikra|bent)))', 'g');
+  function tarihParcalari(t) {
+    var m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/) || t.match(/^(\d{1,2}) *[.\/-] *(\d{1,2}) *[.\/-] *(\d{4})$/);
+    if (m) return m[1].length === 4 ? [m[1], +m[2], +m[3]] : [m[3], +m[2], +m[1]];
+    m = t.match(new RegExp('^(\\d{1,2}) *(?:\\. *)?(' + AY_RE + ')[a-z]* *,? *(\\d{4})$'));
+    return [m[3], V.aylar[m[2]], +m[1]];
+  }
+  function ayikla(metin) {
+    var s = String(metin), f = '', ix = [], i, j, m, out = [];
+    for (i = 0; i < s.length; i++) { var k = harfKatla(s.charAt(i)); for (j = 0; j < k.length; j++) { f += k.charAt(j); ix.push(i); } }
+    var bul = [];
+    [[A_DUZ, 1, 2, [3, 4, 5], 0], [A_KUNYE, 1, 2, [4], 3]].forEach(function (d) {
+      d[0].lastIndex = 0;
+      while ((m = d[0].exec(f))) {
+        var muk = '', mk;
+        d[3].forEach(function (g) { if (!muk && m[g]) muk = m[g]; });
+        if (d[4] && m[d[4]]) muk = 'M' + m[d[4]];
+        else if (muk) muk = (mk = muk.match(/^\d/)) ? 'M' + mk[0] : 'mükerrer';
+        var t = tarihParcalari(m[d[1]]);
+        bul.push({ i: m.index, j: m.index + m[0].length,
+          atif: iki(t[2]) + '.' + iki(t[1]) + '.' + t[0] + '/' + (+m[d[2]]) + (muk ? ' ' + muk : '') });
+      }
+    });
+    bul.sort(function (a, b) { return a.i - b.i || b.j - a.j; });
+    var son = -1;
+    bul.forEach(function (b) {
+      if (b.i < son) return;   // çakışan eşleşme: önce başlayan (eşitse uzun olan) kalır
+      son = b.j;
+      var bas = ix[b.i], bit = b.j < f.length ? ix[b.j] : s.length;
+      out.push({ bas: bas, son: bit, metin: s.slice(bas, bit), atif: b.atif });
+    });
+    return out;
+  }
+  // her atıf için ilk yanıt kartı ve sonuç: uyusur, uyusmaz ya da cozulemedi (tarih de sayı da listenin sonrasında)
+  function denetle(metin) {
+    return ayikla(metin).map(function (a) {
+      var c = cozumle(a.atif), kartlar = yanitlar(a.atif), k = kartlar[0], sonuc = k.sinif, kopya = null, h;
+      if (c.tarih && c.n > V.son.sayi && gunBilgisi(c.tarih).tur === 'sonra') { sonuc = 'cozulemedi'; k = sonrakiKarti(c.n); }
+      else if (sonuc !== 'uyusur' && sonuc !== 'uyusmaz') sonuc = 'cozulemedi';
+      if (sonuc === 'uyusur') {
+        h = +((k.href.match(/#m(\d+)$/) || [0, 0])[1]);
+        kopya = nokta(c.tarih) + ' tarihli ve ' + c.n + (h ? ' (' + mukAd(c.tarih, h) + ')' : '') + ' sayılı Resmî Gazete';
+      }
+      return { bas: a.bas, son: a.son, metin: a.metin, atif: a.atif, sonuc: sonuc, kart: k, kopya: kopya };
+    });
+  }
+
+  return { katla: katla, cozumle: cozumle, yanitlar: yanitlar, ayikla: ayikla, denetle: denetle, gunBilgisi: gunBilgisi, sayiTarihi: sayiTarihi,
+    tarihKarti: tarihKarti, sayiKarti: sayiKarti, yilKarti: yilKarti, sayiUrl: sayiUrl, utc: utc, nokta: nokta, bugunIst: bugunIst, esc: esc };
   }
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = kur; return; }
@@ -257,6 +326,26 @@
   }
   var form = document.getElementById('bul');
   if (form) bagla(form);
+
+  // /denetle/: yapıştırılan metindeki bütün atıflar. Metin tarayıcıda kalır: adrese, belleğe ya da bir isteğe yazılmaz.
+  var df = document.getElementById('denetle');
+  if (df) {
+    var alan = document.getElementById('metin'), sonucKutu = document.getElementById('denetim'), bicimler = document.getElementById('bicimler');
+    var ETIKET = { uyusur: '✓ Uyuşuyor', uyusmaz: '✕ Uyuşmuyor', cozulemedi: '? Çözülemedi' };
+    df.addEventListener('submit', function (e) {
+      e.preventDefault();
+      if (!alan.value.trim()) { sonucKutu.innerHTML = '<p class="ozet">Önce bir metin yapıştırın.</p>'; bicimler.hidden = true; return; }
+      var ds = R.denetle(alan.value), say = { uyusur: 0, uyusmaz: 0, cozulemedi: 0 }, esc = R.esc;
+      ds.forEach(function (d) { say[d.sonuc]++; });
+      bicimler.hidden = ds.length > 0;
+      sonucKutu.innerHTML = (ds.length ? '<p class="ozet">' + ds.length + ' atıf bulundu: ' + say.uyusur + ' uyuşuyor, ' + say.uyusmaz + ' uyuşmuyor, ' +
+        say.cozulemedi + ' çözülemedi.</p><ol class="denetim-liste">' + ds.map(function (d) {
+          return '<li class="denetim-satir ' + d.sonuc + '"><p class="hukum"><b>' + ETIKET[d.sonuc] + '</b> <code>' + esc(d.atif) + '</code></p>' +
+            '<blockquote class="alinti">' + esc(d.metin.replace(/\s+/g, ' ').trim()) + '</blockquote>' + d.kart.html +
+            (d.kopya ? '<p class="satir"><code>' + esc(d.kopya) + '</code><button type="button" class="kopyala">Kopyala</button></p>' : '') + '</li>';
+        }).join('') + '</ol>' : '<p class="ozet">Metinde Resmî Gazete atfı bulunamadı.</p>');
+    });
+  }
   document.addEventListener('keydown', function (e) {
     if (e.key !== '/' || /input|textarea|select/i.test((e.target || {}).tagName || '')) return;
     var g = document.querySelector('#bul input[name="q"]') || document.getElementById('ust-q');

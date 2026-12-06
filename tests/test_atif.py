@@ -26,11 +26,25 @@ EK_GIRDILER = [
     '1982 yıl', '1921', '2099', '2026', '17863/1', '17863/12', '30473 m 4', '30473-m9', "30473'ün 3'üncü mükerreri",
     '30473 3 üncü mükerrer', '30473 mükerreri', '1 2 3', '0', '1000000', '33452 33453', 'Kanun 5237 ve 7034',
     'KHK 375', 'cbk 1', 'RG 9.11.1982 / 17863 / M1', '09.11.1982 tarihli ve 17863 (2. Mükerrer) sayılı',
+    '01.01.0999', 'RG 01.01.0999/5', '0999-01-01', '31.12.0100 Cuma', '01.01.0100/1', '5/3/0999', 'Mart 0999',
     'RG 01.05.1927/588 M2', '01.05.1927/588 mükerrer', 'RG 01.05.1927 / 588 (Mükerrer)', '28.04.1927 tarihli 588 sayılı',
     '28.04.1927 tarihli ve 588 (Mükerrer)', '588', '588 M2', '07.02.1921', '06.02.1921', '07.02.1921/1', '1920-10-07/1',
     '29.10.2002/24921', '29.10.2002/24921 M1', '09.07.2018/30473 M3', '09.07.2018/30473 M9', '30473 m1 m2',
     'RG 09.11.1982/17863', 'RG 09.11.1982 /17863', 'Resmî  Gazete’nin 9 Kasım 1982 tarihli',
     'RG 17863 sayılı 09.11.1982 tarihli', '5/3/1990/20452', '1/13/1990', '13/1/1990', '31/12/1999', '12/31/1999',
+]
+# Metin denetimi (ayikla, denetle) için ek girdiler: Unicode boşluklar, satır sonları, İ/ı, ekler, ayrık yazılmış işaretler,
+# astral karakterler (JavaScript yerleri UTF-16 birimiyle sayar: onlarda yalnızca alıntılar karşılaştırılır).
+EK_METINLER = [
+    '', '   ', 'RG', 'Resmî Gazete', 'RG 09.11.1982 / 17863', 'RG\n09.11.1982\n/\n17863',
+    "9 KASIM 1982 TARİHLİ VE 17863 SAYILI RESMÎ GAZETE'NİN", 'resmı gazete 09.11.1982/17863', 'Resmî Gazete 09.11.1982/17863',
+    'RG’de 09.11.1982/17863', "R.G.'de: 9.11.1982, Sayı: 17863", '1982-11-09 tarihli ve 17863 sayılı RG',
+    '09.11.1982 tarihli ve 17863 sayılı ve 13.10.1994 tarihli ve 22079 sayılı Resmî Gazete', 'RG 09.11.1982/17863/M1',
+    'RG 09.11.1982 17863 3 üncü Mükerrer', 'RG 09.07.2018/30473 (3’üncü Mükerrer)', 'ﬁ RG 09.11.1982/17863', 'Rg 31.02.2001/123',
+    'RG 5/3/1990/20452', 'RG 01.01.0999/5', 'Ǆ İı RG 07.02.1921/1', 'RG 09.11.1982 - 17863 sayılı Kanun', 'RG 12.10.2004\n2. madde',
+    'Resmî Gazete Tarih ve Sayısı: 12.10.2004 - 25611', 'RG 9 Kasım 1982, 17863', 'RG 9 Kas 1982 17863', 'RG 112.10.2004/25611',
+    '12.10.2004 tarihli ve 25611 sayılı T.C. Resmî Gazete', '12.10.2004 tarihinde 25611 sayılı Resmî Gazete', 'RG 2004-10-12/25611 M9',
+    '😀 RG 09.11.1982/17863 😀 ve 12/10/2004 tarihli ve 25611 sayılı Resmî Gazete', '𝐑𝐆 09.11.1982/17863',
 ]
 KATLA_EK = ['İstanbul', 'ÂÎÛ âîû', 'Ǆ', 'ﬁ', 'a҃b', 'x   y', '﻿abc﻿', 'Ö', "Ankara’da 'nin"]
 
@@ -54,6 +68,8 @@ class Ortak(unittest.TestCase):
             cls.ornek = json.load(f)
         with open(os.path.join(SINAMA, 'katlama.json'), encoding='utf-8') as f:
             cls.vek = json.load(f)
+        with open(os.path.join(SINAMA, 'metin_ornekleri.json'), encoding='utf-8') as f:
+            cls.metinler = json.load(f)
         cls.veri = O.Veri()
         cls.kural = A.ayarlar()['mukerrer_atif_kurali']
         cls.R = A.Cozumleyici(cls.veri.arama_verisi(cls.kural, ''))
@@ -110,9 +126,8 @@ class Beklentiler(Ortak):
         self.assertEqual(self.R.yanitlar('28 Şubat 1337')[0]['notlar'], ['Rumi 1337 yılı miladi 1921 olarak okundu.'])
         self.assertEqual(self.R.yanitlar('kanun 5237')[-1]['href'], 'https://www.mevzuat.gov.tr/')
         self.assertEqual(self.R.yanitlar('   '), [])
-        # 0100–0999 yılları: bul.js burada bozuk metin üretir (JavaScript karşılaştırmasına girmez); Python listeden önce der
-        y = self.R.yanitlar('01.01.0999')[0]
-        self.assertEqual((y['satirlar'][0], y['href']), ('1 Ocak 999 Salı', '/sayi/1/'))
+        y = self.R.yanitlar('RG 01.01.0999/5')[0]   # 0100–0999 yılları: noktalı biçimde dört hane (JavaScript ile aynı)
+        self.assertEqual((y['sinif'], y['satirlar'][-1]), ('uyusmaz', '01.01.0999 listenin kapsamı dışında.'))
 
     def test_cozumle(self):
         self.assertEqual(self.R.cozumle('RG 09.11.1982/17863 Salı'),
@@ -120,7 +135,44 @@ class Beklentiler(Ortak):
         self.assertEqual(self.R.cozumle('5/3/1990'), {'ham': '5/3/1990', 'tarih': '1990-03-05', 'alt': '1990-05-03'})
         self.assertEqual(self.R.cozumle('Kasım 1338'), {'ham': 'Kasım 1338', 'ay': [1922, 11]})
         self.assertEqual(self.R.cozumle('01.01.0099'), {'ham': '01.01.0099', 'gecersiz': True})
+        self.assertEqual(self.R.cozumle('01.01.0999/5'), {'ham': '01.01.0999/5', 'tarih': '0999-01-01', 'n': 5})
         self.assertEqual(self.R.cozumle('17863 mükerrer'), {'ham': '17863 mükerrer', 'k': 1, 'kSirasiz': True, 'n': 17863})
+
+    def test_metin_ornekleri(self):
+        # site/sinama/metin_ornekleri.json: her metnin atıfları (sırasıyla) ve sonuçları (site_uret.js_sinamalari ile aynı)
+        self.assertGreaterEqual(len(self.metinler), 15)
+        for o in self.metinler:
+            with self.subTest(metin=o['metin']):
+                ds = self.R.denetle(o['metin'])
+                self.assertEqual([d['atif'] for d in ds], o['atif'])
+                if 'sinif' in o:
+                    self.assertEqual([d['sonuc'] for d in ds], o['sinif'])
+                metin = '\n'.join(x for d in ds for x in d['kart']['satirlar'] + [e for e, _ in d['kart']['baglantilar']])
+                for parca in o.get('icerir', []):
+                    self.assertIn(parca, metin)
+                for d in ds:
+                    self.assertEqual(o['metin'][d['bas']:d['son']], d['metin'])
+                    self.assertEqual(d['kopya'] is not None, d['sonuc'] == 'uyusur')
+
+    def test_ayikla(self):
+        # issue #16: kanun atfı değil, yalnızca Resmî Gazete ibaresine bağlı tarih + sayı
+        m = "26/9/2004 tarihli ve 5237 sayılı Türk Ceza Kanunu 12/10/2004 tarihli ve 25611 sayılı Resmî Gazete'de yayımlanmıştır."
+        self.assertEqual(self.R.ayikla(m), [{'bas': 50, 'son': 100, 'metin': "12/10/2004 tarihli ve 25611 sayılı Resmî Gazete'de",
+                                              'atif': '12.10.2004/25611'}])
+        a = lambda m: [x['atif'] for x in self.R.ayikla(m)]  # noqa: E731
+        self.assertEqual(a('RG 01.05.1927/588 (2. Mükerrer)'), ['01.05.1927/588 M2'])
+        self.assertEqual(a('RG 01.05.1927/588 Mükerrer'), ['01.05.1927/588 mükerrer'])
+        self.assertEqual(a('RG 09.07.2018/30473-M3'), ['09.07.2018/30473 M3'])
+        self.assertEqual(a('RG 9 Kasım 1982, 17863'), ['09.11.1982/17863'])
+        self.assertEqual(a('İSTANBUL RG 9/11/1982 17863'), ['09.11.1982/17863'])
+        self.assertEqual(a('RG 09.11.1982/17863 sayılı Kanun'), [])
+        self.assertEqual(a("Kanun, Resmî Gazete'de 12.10.2004 tarihinde yayımlandı; 5237 sayılı"), [])
+        self.assertEqual(a('RG 01.01.0999/5'), ['01.01.0999/5'])
+        d = self.R.denetle('RG 01.05.1927/588 M1 ve RG 09.07.2018/30473 M2')
+        self.assertEqual([x['kopya'] for x in d], ['01.05.1927 tarihli ve 588 (Mükerrer) sayılı Resmî Gazete',
+                                                  '09.07.2018 tarihli ve 30473 (2. Mükerrer) sayılı Resmî Gazete'])
+        d = self.R.denetle('RG 15.12.2099/99999')[0]
+        self.assertEqual((d['sonuc'], d['kart']['satirlar'][0]), ('cozulemedi', 'Sayı 99999 henüz listede yok.'))
 
     def test_kok_adres(self):
         self.assertEqual(A.kok_adres({'kok_url': None, 'depo_url': 'https://github.com/Ornek/depo-adi'}),
@@ -143,6 +195,7 @@ class JavaScriptIleAyni(Ortak):
         super().setUpClass()
         cls.girdiler = [o['q'] for o in cls.ornek] + EK_GIRDILER
         cls.katlanacak = [a for a, _ in cls.vek] + EK_GIRDILER + KATLA_EK
+        cls.metin_girdileri = [o['metin'] for o in cls.metinler] + EK_METINLER + EK_GIRDILER
         cls.js = {onek: cls.calistir(node, onek) for onek in ('', '/gayriresmi-gazete')}
 
     @classmethod
@@ -152,11 +205,12 @@ class JavaScriptIleAyni(Ortak):
             with open(vy, 'w', encoding='utf-8') as f:
                 json.dump(cls.veri.arama_verisi(cls.kural, onek), f, ensure_ascii=False)
             with open(gy, 'w', encoding='utf-8') as f:
-                json.dump({'q': cls.girdiler, 'katla': cls.katlanacak}, f, ensure_ascii=False)
+                json.dump({'q': cls.girdiler, 'katla': cls.katlanacak, 'metin': cls.metin_girdileri}, f, ensure_ascii=False)
             betik = ("const fs=require('fs');const R=require(process.argv[1])(JSON.parse(fs.readFileSync(process.argv[2],'utf8')));"
                      "const G=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));"
                      "process.stdout.write(JSON.stringify({out:G.q.map(q=>({c:R.cozumle(q),k:R.yanitlar(q).map(k=>({html:k.html,href:k.href}))})),"
-                     "katla:G.katla.map(R.katla)}));")
+                     "katla:G.katla.map(R.katla),ayikla:G.metin.map(R.ayikla),"
+                     "denetle:G.metin.map(m=>R.denetle(m).map(d=>({atif:d.atif,sonuc:d.sonuc,kopya:d.kopya,html:d.kart.html,href:d.kart.href})))}));")
             r = subprocess.run([node, '-e', betik, BUL_JS, vy, gy], capture_output=True, text=True, timeout=120)
         if r.returncode:
             raise AssertionError(f'bul.js çalışmadı: {r.stderr[-400:]}')
@@ -186,6 +240,33 @@ class JavaScriptIleAyni(Ortak):
                         self.assertEqual(py_karti(y), js_kartlari(k['html']))
 
 
+    def test_ayikla(self):
+        self.assertTrue(any(self.js['']['ayikla']), 'hiçbir metinde atıf bulunamadı')
+        for m, j in zip(self.metin_girdileri, self.js['']['ayikla']):
+            with self.subTest(metin=m):
+                py = self.R.ayikla(m)
+                if any(ord(c) > 0xFFFF for c in m):   # JavaScript yerleri UTF-16 birimiyle sayar
+                    py, j = [(x['metin'], x['atif']) for x in py], [(x['metin'], x['atif']) for x in j]
+                self.assertEqual(py, j)
+
+    def test_denetle(self):
+        for onek, js in self.js.items():
+            R = A.Cozumleyici(self.veri.arama_verisi(self.kural, onek))
+            for m, j in zip(self.metin_girdileri, js['denetle']):
+                with self.subTest(onek=onek, metin=m):
+                    ds = R.denetle(m)
+                    self.assertEqual([(d['atif'], d['sonuc'], d['kopya'], d['kart']['href']) for d in ds],
+                                     [(x['atif'], x['sonuc'], x['kopya'], x['href']) for x in j])
+                    self.assertEqual([py_karti(d['kart']) for d in ds], [js_kartlari(x['html']) for x in j])
+
+    def test_bozuk_metin_yok(self):
+        # 0100–0999 yılları dahil hiçbir kartta «undefined» ya da «NaN» yok
+        for q, j in zip(self.girdiler, self.js['']['out']):
+            for k in j['k']:
+                with self.subTest(q=q):
+                    self.assertNotRegex(k['html'], r'undefined|NaN')
+
+
 class KomutSatiri(unittest.TestCase):
     def calistir(self, *arg):
         r = subprocess.run([sys.executable, '-B', ATIF, *arg], capture_output=True, text=True, timeout=120, cwd=ortak.DEPO,
@@ -208,6 +289,31 @@ class KomutSatiri(unittest.TestCase):
         self.assertIn('✓ Sayı 17863 · 09.11.1982 · https://ornek.org/sayi/17863/', out)
         self.assertIn('✓ Sayı 588 · Mükerrer · 01.05.1927 · https://ornek.org/sayi/588/#m1', out)
         self.assertIn('Kanun ya da karar numarasıyla arama henüz yok. · https://www.mevzuat.gov.tr/', out)
+
+    def test_metin(self):
+        metin = ("26/9/2004 tarihli ve 5237 sayılı Türk Ceza Kanunu 12/10/2004 tarihli ve 25611 sayılı Resmî Gazete'de yayımlanmıştır. "
+                 "Bkz. 13.10.1994 tarih ve 22079 sayılı Resmî Gazete; RG 01.05.1927/588 M1.")
+        r = subprocess.run([sys.executable, '-B', ATIF, '--kok-url', 'https://ornek.org', '--metin', '-'], input=metin,
+                           capture_output=True, text=True, timeout=120, cwd=ortak.DEPO,
+                           env={**os.environ, 'PYTHONPATH': ortak.ALT_SUREC_PYTHONPATH})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        bloklar = r.stdout.strip().split('\n\n')
+        self.assertEqual(len(bloklar), 4, r.stdout)   # üç atıf (metin sırasıyla) + özet
+        self.assertTrue(bloklar[0].startswith("» «12/10/2004 tarihli ve 25611 sayılı Resmî Gazete'de» → 12.10.2004/25611 · uyuşuyor"))
+        self.assertIn('✓ Sayı 25611 · 12.10.2004 · https://ornek.org/sayi/25611/', bloklar[0])
+        self.assertIn('13.10.1994 tarihli sayı → 22080', bloklar[1])
+        self.assertIn('✓ Sayı 588 · Mükerrer · 01.05.1927 · https://ornek.org/sayi/588/#m1', bloklar[2])
+        self.assertEqual(bloklar[3], '3 atıf: 2 uyuşuyor, 1 uyuşmuyor, 0 çözülemedi.')
+        with tempfile.TemporaryDirectory(prefix='gg-atif-') as td:
+            yol = os.path.join(td, 'metin.txt')
+            with open(yol, 'w', encoding='utf-8') as f:
+                f.write(metin)
+            out = json.loads(self.calistir('--metin', yol, '--json'))
+        self.assertEqual([(d['atif'], d['sonuc']) for d in out],
+                         [('12.10.2004/25611', 'uyusur'), ('13.10.1994/22079', 'uyusmaz'), ('01.05.1927/588 M1', 'uyusur')])
+        self.assertEqual(metin[out[0]['bas']:out[0]['son']], out[0]['metin'])
+        self.assertTrue(out[2]['kart']['url'].endswith('/sayi/588/#m1'))
+        self.assertEqual(self.calistir('--metin', os.devnull).strip(), 'Metinde Resmî Gazete atfı bulunamadı.')
 
     def test_ice_alma_veri_okumaz(self):
         # atif.py'yi içeri almak siteyi üretmez, listeyi okumaz, ağa çıkmaz

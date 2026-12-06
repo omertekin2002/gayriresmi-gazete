@@ -4,6 +4,8 @@
   python3 scripts/atif.py "RG 09.11.1982/17863"             # her yanıt için bir satır (bağlantıyla)
   python3 scripts/atif.py "17863" "9 Kasım 1982" "30473 M2"  # birden çok atıf
   python3 scripts/atif.py --json "RG 08.12.2001/24670"       # yapılandırılmış yanıtlar (JSON)
+  python3 scripts/atif.py --metin karar.txt                  # bir metindeki bütün atıflar (sitedeki /denetle/ sayfası)
+  pbpaste | python3 scripts/atif.py --metin - --json         # metin standart girdiden
 
 Yalnızca Python standart kütüphanesi ve deponun data/ dosyaları (scripts/olgular.py Veri()); ağa çıkmaz, hiçbir dosyaya
 yazmaz. Çözümleyici verisi sitedekiyle aynıdır (olgular.Veri.arama_verisi(): sitede <script id="rg-veri">).
@@ -11,7 +13,8 @@ yazmaz. Çözümleyici verisi sitedekiyle aynıdır (olgular.Veri.arama_verisi()
 katla(), cozumle() ve yanitlar(), bul.js'teki aynı adlı işlevlerin birebir karşılığıdır: cozumle() aynı anahtarları ve
 değerleri döndürür; yanitlar() aynı sırayla aynı kartları üretir, ama HTML yerine her kart bir sözlüktür (tur, sinif, href,
 satirlar, notlar, baglantilar, çözülen sayi/mukerrer/tarih). tests/test_atif.py ikisini site/sinama/ örnekleriyle node
-üzerinden karşılaştırır; bul.js değişirse bu dosya da aynı biçimde değişmelidir.
+üzerinden karşılaştırır; bul.js değişirse bu dosya da aynı biçimde değişmelidir. ayikla() ve denetle() de öyle: bir metindeki
+Resmî Gazete atıflarını (yalnızca bir Resmî Gazete ibaresine bağlı tarih + sayı; «… sayılı Kanun» değil) sırayla çıkarır.
 
 Bağlantılar: --json çıktısında «href» sitenin içindeki yol (ör. /sayi/17863/) ya da tam bir dış adres, «url» tam adres.
 Kök adres site/ayarlar.json «kok_url»'den gelir; boşsa deponun GitHub Pages proje adresi (depo_url'den), --kok-url ile
@@ -54,6 +57,17 @@ def katla(s):
     return _BOSLUK.sub(' ', s).strip(_BOS)   # String.prototype.trim() aynı kümeyi siler
 
 
+def harf_katla(c):
+    """bul.js harfKatla(): tek karakterin katlanmışı (boş olabilir); ayikla() yerleri korumak için karakter karakter katlar."""
+    if c in 'Iİ':
+        return 'i'
+    if c in _BOS:
+        return ' '
+    if _KESME.match(c):
+        return "'"
+    return _IZ.sub('', unicodedata.normalize('NFD', c.lower())).replace('ı', 'i')
+
+
 # ----------------------------------------------------------------------------- tarih yardımcıları
 def _parca(iso):
     y, m, d = iso.split('-')
@@ -76,15 +90,14 @@ def gecerli(y, m, d):
 
 
 def iso_yaz(y, m, d):
-    return f'{y}-{m:02d}-{d:02d}'
+    return f'{y:04d}-{m:02d}-{d:02d}'   # bul.js yil4(): yıl hep dört hane (0999)
 
 
 def hafta_gunu(iso):
     return _tarih(iso).weekday()
 
 
-# Biçimler bul.js'tekiyle aynı; yalnız 0100–0999 yıllarında bul.js dizgeyi sabit konumlardan kestiği için bozuk metin
-# üretir («Sayı undefined»), burada tarih parçalarından yazılır.
+# Biçimler bul.js'tekiyle aynı: uzun biçimde yıl baştaki sıfırlar olmadan (1 Ocak 999), noktalı biçimde dört hane (01.01.0999).
 def uzun(iso):
     y, m, d = _parca(iso)
     return f'{d} {O.AY[m - 1]} {y}'
@@ -96,7 +109,7 @@ def gunlu(iso):
 
 def nokta(iso):
     y, m, d = _parca(iso)
-    return f'{d:02d}.{m:02d}.{y}'
+    return f'{d:02d}.{m:02d}.{y:04d}'
 
 
 def hane(a, b):
@@ -149,6 +162,15 @@ class Cozumleyici:
         ay_re = '|'.join(sorted(V['aylar'], key=len, reverse=True))
         self.r_tarih_ay = _re(r'(\d{1,2})\s*(?:\.\s*)?(' + ay_re + r')[a-z]*\s*,?\s*(\d{4})')
         self.r_ay = _re(r'^(?:(' + ay_re + r')[a-z]*\s+(\d{4})|(\d{1,2})\s*[./]\s*(\d{4}))\Z')
+        # ayikla() desenleri (bul.js A_TARIH, A_DUZ, A_KUNYE); katlı metinde boşluklar tek ' ' olduğundan \s kullanılmaz
+        tarih = (r'\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2} *\. *\d{1,2} *\. *\d{4}|\d{1,2} */ *\d{1,2} */ *\d{4}|\d{1,2} *- *\d{1,2} *- *\d{4}|'
+                 r'\d{1,2} *(?:\. *)?(?:' + ay_re + r')[a-z]* *,? *\d{4})(?!\d)')
+        self.r_duz = _re('(' + tarih + r') *tarih(?:li|i)?\b *,? *(?:ve +)?(' + _A_SAYI + r')(?: *\(? *(' + _A_MUK + r') *\)?)? *sayili\b *'
+                         r'(?:\(? *(' + _A_MUK + r') *\)? *)?' + _A_RG + r'(?: *\( *(' + _A_MUK + r') *\))?')
+        self.r_kunye = _re(_A_RG + r' *[:,]? *(?:tarihi? *(?:ve *sayisi)? *:? *)?(' + tarih + r') *(?:[,/;-] *)*(?:' + _A_RG + ' *)?'
+                           r'(?:(?:sayisi|sayi|no) *\.? *:? *)?(' + _A_SAYI + r')(?: *-? *m *([1-9])\b| *\(? *(' + _A_MUK + r') *\)?)?'
+                           r'(?! *(?:sayi|numara|nolu|no\b|kanun|\.? *(?:madde|fikra|bent)))')
+        self.r_tarih_ay_tam = _re(r'^(\d{1,2}) *(?:\. *)?(' + ay_re + r')[a-z]* *,? *(\d{4})\Z')
 
     # ------------------------------------------------------------------- bul.js yardımcıları
     def yol(self, p):
@@ -161,7 +183,6 @@ class Cozumleyici:
         return (self.bas + datetime.timedelta(days=j)).isoformat()
 
     def gun_bilgisi(self, iso):
-        # bul.js 0100–0999 yıllarında (utc() dizgeyi sabit konumlardan keser) rastgele bir gün döndürür; burada «once».
         j = (_tarih(iso) - self.bas).days
         if j < 0:
             return {'tur': 'once'}
@@ -462,7 +483,71 @@ class Cozumleyici:
             out.append(self.yardim_karti(False))
         return out
 
+    # ------------------------------------------------------------------- metindeki atıflar (bul.js ayikla(), denetle())
+    def tarih_parcalari(self, t):
+        m = _A_ISO.search(t) or _A_NOKTALI.search(t)
+        if m:
+            return (m[1], int(m[2]), int(m[3])) if len(m[1]) == 4 else (m[3], int(m[2]), int(m[1]))
+        m = self.r_tarih_ay_tam.search(t)
+        return (m[3], self.V['aylar'][m[2]], int(m[1]))
 
+    def ayikla(self, metin):
+        """Metindeki Resmî Gazete atıfları, metin sırasıyla: [{bas, son, metin, atif}]. bas/son özgün metindeki yerlerdir
+        (Python kod noktası sayar, JavaScript UTF-16 birimi: astral karakterli metinlerde yerler farklıdır, alıntı aynıdır)."""
+        s, f, ix = str(metin), [], []
+        for i, c in enumerate(s):
+            for k in harf_katla(c):
+                f.append(k)
+                ix.append(i)
+        f = ''.join(f)
+        bul = []
+        for desen, gt, gs, gm, gk in ((self.r_duz, 1, 2, (3, 4, 5), 0), (self.r_kunye, 1, 2, (4,), 3)):
+            for m in desen.finditer(f):
+                muk = next((m[g] for g in gm if m[g]), '')
+                if gk and m[gk]:
+                    muk = 'M' + m[gk]
+                elif muk:
+                    muk = 'M' + muk[0] if muk[0] in '0123456789' else 'mükerrer'
+                y, ay, gun = self.tarih_parcalari(m[gt])
+                bul.append({'i': m.start(), 'j': m.end(),
+                            'atif': f'{gun:02d}.{ay:02d}.{y}/{int(m[gs])}' + (f' {muk}' if muk else '')})
+        bul.sort(key=lambda b: (b['i'], -b['j']))
+        out, son = [], -1
+        for b in bul:
+            if b['i'] < son:   # çakışan eşleşme: önce başlayan (eşitse uzun olan) kalır
+                continue
+            son = b['j']
+            bas, bit = ix[b['i']], ix[b['j']] if b['j'] < len(f) else len(s)
+            out.append({'bas': bas, 'son': bit, 'metin': s[bas:bit], 'atif': b['atif']})
+        return out
+
+    def denetle(self, metin):
+        """Her atıf için ilk yanıt kartı ve sonuç: uyusur, uyusmaz ya da cozulemedi (tarih de sayı da listenin sonrasında)."""
+        out = []
+        for a in self.ayikla(metin):
+            c = self.cozumle(a['atif'])
+            k = self.yanitlar(a['atif'])[0]
+            sonuc, kopya = k['sinif'], None
+            if c.get('tarih') and c.get('n', 0) > self.V['son']['sayi'] and self.gun_bilgisi(c['tarih'])['tur'] == 'sonra':
+                sonuc, k = 'cozulemedi', self.sonraki_karti(c['n'])
+            elif sonuc not in ('uyusur', 'uyusmaz'):
+                sonuc = 'cozulemedi'
+            if sonuc == 'uyusur':
+                m = re.search(r'#m(\d+)\Z', k['href'])
+                h = int(m[1]) if m else 0
+                kopya = (f"{nokta(c['tarih'])} tarihli ve {c['n']}" + (f" ({self.muk_ad(c['tarih'], h)})" if h else '')
+                         + ' sayılı Resmî Gazete')
+            out.append({**a, 'sonuc': sonuc, 'kart': k, 'kopya': kopya})
+        return out
+
+
+# ayikla(): katlı metinde (harf_katla) sayı, mükerrer işareti ve Resmî Gazete ibaresi
+_A_SAYI = r'\b\d{1,6}(?!\d)'
+_A_MUK = r"(?:\d *\.? *(?:'? *(?:inci|nci|uncu|ncu|nc|unci)\b)? *)?mukerrer[a-z]*"
+_A_RG = (r"(?:\bresmi *gazete[a-z]*(?:'[a-z]+)?|\br *\. *g\b\.?(?:'[a-z]+)?|\brg\b(?:'[a-z]+)?|"
+         r"\bceride-?i? *resmiye[a-z]*(?:'[a-z]+)?)")
+_A_ISO = _re(r'^(\d{4})-(\d{1,2})-(\d{1,2})\Z')
+_A_NOKTALI = _re(r'^(\d{1,2}) *[./-] *(\d{1,2}) *[./-] *(\d{4})\Z')
 _MEVZUAT = _re(r'\b(kanun|kanunu|karari|kararname|khk|cbk|yonetmelik|teblig|genelge)\b')
 _SON = _re(r'^(son|en son|sonuncu|son sayi|bugun|bugunku|guncel)\Z')
 _ISO = _re(r'(\d{4})-(\d{1,2})-(\d{1,2})')
@@ -525,14 +610,50 @@ def satir(k, kok):
     return '\n'.join([f'{isaret} {ozet}' + (f' · {url}' if url else '')] + [f'    {x}' for x in ekler])
 
 
+SONUC_ADI = {'uyusur': 'uyuşuyor', 'uyusmaz': 'uyuşmuyor', 'cozulemedi': 'çözülemedi'}
+
+
+def metin_denetimi(R, yol, json_mu, kok):
+    """--metin: metindeki her atıf için (metin sırasıyla) alıntı ve ilk yanıt; sonda bir özet satırı."""
+    if yol == '-':
+        metin = sys.stdin.read()
+    else:
+        with open(yol, encoding='utf-8') as f:
+            metin = f.read()
+    ds = R.denetle(metin)
+    if json_mu:
+        for d in ds:
+            d['kart']['url'] = mutlak(d['kart']['href'], kok)
+        json.dump(ds, sys.stdout, ensure_ascii=False, indent=2)
+        sys.stdout.write('\n')
+        return 0
+    if not ds:
+        print('Metinde Resmî Gazete atfı bulunamadı.')
+        return 0
+    for i, d in enumerate(ds):
+        alinti = _BOSLUK.sub(' ', d['metin']).strip(_BOS)
+        print(('\n' if i else '') + f"» «{alinti}» → {d['atif']} · {SONUC_ADI[d['sonuc']]}")
+        print(satir(d['kart'], kok))
+        if d['kopya']:
+            print(f"    Atıf: {d['kopya']}")
+    say = {k: sum(1 for d in ds if d['sonuc'] == k) for k in ('uyusur', 'uyusmaz', 'cozulemedi')}
+    print(f"\n{len(ds)} atıf: {say['uyusur']} uyuşuyor, {say['uyusmaz']} uyuşmuyor, {say['cozulemedi']} çözülemedi.")
+    return 0
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Resmî Gazete atıflarını çözer (sitenin arama kutusuyla aynı yanıtlar).")
-    ap.add_argument('atif', nargs='+', help='atıf, tarih ya da sayı (ör. "RG 09.11.1982/17863", "17863", "30473 M2")')
+    ap.add_argument('atif', nargs='*', help='atıf, tarih ya da sayı (ör. "RG 09.11.1982/17863", "17863", "30473 M2")')
+    ap.add_argument('--metin', metavar='DOSYA', help='bu metindeki bütün atıfları denetle («-»: standart girdi)')
     ap.add_argument('--json', action='store_true', help='yanıtları yapılandırılmış JSON olarak yaz')
     ap.add_argument('--kok-url', default=None, help='bağlantıların kökü (yoksa site/ayarlar.json, o da boşsa GitHub Pages adresi)')
     a = ap.parse_args(argv)
+    if bool(a.atif) == bool(a.metin):
+        ap.error('ya atıflar ya da --metin verin (ikisi birden değil)')
     kok = (a.kok_url or '').rstrip('/') or kok_adres(ayarlar())
     R = varsayilan()
+    if a.metin:
+        return metin_denetimi(R, a.metin, a.json, kok)
     if a.json:
         out = []
         for q in a.atif:
