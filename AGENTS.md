@@ -92,14 +92,18 @@ Liste 06.12.2026'dan beri her gün kendiliğinden güncellenir.
   2. `git pull --ff-only` yapar.
   3. `python3 scripts/yerel_tamamla.py yeni` çalıştırır: önce listedeki son günün sayfasını yeniden okuyarak kendini sınar,
      sonra yeni sayıları ve son 10 sayının sonradan yayımlanmış mükerrerlerini ekler.
-  4. Listede değişiklik yoksa «Listede değişiklik yok» yazar ve 0 ile çıkar.
+  4. Listede değişiklik yoksa «Listede değişiklik yok» yazar, önceki bir çalışmadan gönderilememiş commit varsa onu push
+     eder ve 0 ile çıkar.
   5. Değişiklik varsa `python3 scripts/site_uret.py --denetle` çalıştırır; bir kapı geçmezse durur.
   6. `data/`, `kanit/` ve `README.md`'yi commit eder («Yeni sayı: N», «Yeni sayılar: A–B» ya da «Listeyi güncelle (son
      sayı N)») ve sormadan push eder. Push `site.yml` iş akışını tetikler, site yeniden yayımlanır.
 - **Yapmadıkları:** `EKSIKLER.md`'nin durum satırını ve sayımlarını, `site/body.html`'deki elle yazılmış rakamları ve tek
   sayfalık HTML görünümünü güncellemez. Bunlar elle bakımda yapılır (`EKSIKLER.md` §5, 4. ve 5. adım).
-- **Çıkış kodları:** 0 başarı ya da yeni sayı yok · 1 hata (uyarı gider) · 2 başka bir çalışma sürüyordu (uyarı gitmez,
-  systemd bunu başarı sayar).
+- **Çıkış kodları:** 0 başarı ya da yeni sayı yok · 2 başka bir çalışma sürüyordu (uyarı gitmez, systemd bunu başarı
+  sayar) · başka her kod hata (uyarı gider). 2 ile biten bir komut 1'e çevrilir. SIGTERM ile kesilen çalışma
+  (`TimeoutStartSec=3h`, kapanış) 143 ile biter ve uyarı gönderir. Uyarı ayarı (`yerel/guncelle.ortam`'daki
+  `GUNCELLE_UYARI`) okunmadan önce oluşan bir hata (ör. günlük dosyası açılamazsa ya da `guncelle.ortam` o satırdan önce
+  bozuksa) e-posta göndermez; iz `journalctl` kaydında ya da günlüktedir.
 - **Günlük:** bütün çıktı klondaki `yerel/guncelle.log` dosyasına eklenir. systemd kaydı:
   `journalctl --user -u gayriresmi-gazete-guncelle.service`.
 - **Uyarı:** iş hata verirse `yerel/guncelle.ortam`'daki `GUNCELLE_UYARI` komutu çalışır; hata iletisi komuta `$1` olarak
@@ -130,11 +134,15 @@ Bakımcı istemedikçe zamanlayıcıyı kapatmayın, kaldırmayın ve saatini de
   değiştirmeyin. İlgili günlük satırlarını (`yerel/guncelle.log`) bakımcıya gösterin ve kararını bekleyin. «elle inceleyin»
   diyen iletiler özellikle bakımcının kararını ister.
 - Yarım kalan bir çalışma `data/`, `kanit/` ya da `README.md`'yi commit edilmemiş bırakırsa, bir insan bu değişiklikleri
-  commit edene ya da `git checkout -- data kanit README.md` ile geri alana kadar iş çalışmaz. Hangisinin yapılacağına
-  bakımcı karar verir.
-- Push başarısız olursa commit klonda kalır. Bir sonraki çalışmada `git pull --ff-only` yapılamazsa iş durur ve uyarı
-  gönderir.
-- Kilit (`yerel/guncelle.kilit`), sahibi olan süreç artık çalışmıyorsa kendiliğinden devralınır; elle silmek gerekmez.
+  commit edene ya da `git restore --source=HEAD --staged --worktree -- data kanit README.md` ile geri alana kadar iş
+  çalışmaz. Hangisinin yapılacağına bakımcı karar verir.
+- Push başarısız olursa commit klonda kalır. `main` o arada ilerlemediyse sonraki çalışma, yeni sayı olmasa da onu
+  gönderir. `main`'e o arada başka bir push geldiyse (ya da iş `pull` ile `push` arasındayken geldiyse) sonraki
+  çalışmalar `git pull --ff-only`'de durup uyarı gönderir; bakımcı onaylarsa klonda `git pull --rebase && git push` ile
+  düzelir.
+- Kilit (`yerel/guncelle.flock`) bir `flock(2)` kilididir: çalışma bitince ya da süreç ölünce (bilgisayar kapansa bile)
+  kendiliğinden bırakılır; elle silmek gerekmez. Eski sürümün bıraktığı bir `yerel/guncelle.kilit` dizini artık
+  kullanılmaz.
 
 ## Bu depoda çalışan ajanlar için
 
