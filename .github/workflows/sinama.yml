@@ -1,0 +1,40 @@
+# Sınamalar: günlük güncelleme işinin (scripts/yerel_tamamla.py) ayrıştırıcısını, bütünlük denetimini ve `yeni` komutunu
+# ağa çıkmadan sınar (tests/). Her PR'da (hedef dal ne olursa olsun) ve main'e her push'ta çalışır. Yalnızca Python
+# standart kütüphanesi gerekir. Sınamalar deponun geçici bir kopyasında çalışır; çalıştıktan sonra çalışma ağacı temiz kalmalı.
+name: sinama
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sinama-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sinama:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Sınamaları çalıştır
+        run: python3 -B -m unittest discover -s tests -v
+
+      # --ignored: git'e girmeyen yollara (yerel/, *.tmp, __pycache__/) yazılan dosyalar da sayılır
+      - name: Çalışma ağacı temiz mi?
+        run: |
+          if [ -n "$(git status --porcelain --ignored)" ]; then
+            git status --porcelain --ignored
+            echo "::error::Sınamalar depoda bir dosya yazdı ya da değiştirdi."
+            exit 1
+          fi

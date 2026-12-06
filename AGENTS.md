@@ -38,6 +38,7 @@ T.C. Resmî Gazete'nin 1921'den bugüne yayımlanmış bütün sayılarının re
 | `README.md` | Depo tanıtımı | `scripts/render_readme.py` (`scripts/README.template.md` + `data/` + `kanit/`); `yerel_tamamla.py` listeyi her yazışında yeniden üretir |
 | `EKSIKLER.md` | Açık sorular, kapatılanlar, bakım rehberi | Elle; durum satırı ve sayımlar yazıldığı günün durumunu gösterir |
 | `scripts/` | Bütün araçlar | Elle |
+| `tests/` | Günlük iş için çevrimdışı sınamalar (`unittest`; deponun geçici kopyasında, sahte günlük sayfalarla çalışır) | Elle |
 | `site/` | Şablonlar (`sablon/`), stil ve betikler (`varliklar/`), ayarlar (`ayarlar.json`), sınama örnekleri (`sinama/`), tek sayfalık HTML görünümünün parçaları (`head.html`, `body.html`, `app.js`) | Elle |
 | `yerel/` | Makineye özgü çalışma dosyaları, günlük, kilit, uyarı ayarı | Git'e girmez |
 | `_site/` | Üretilen site | Git'e girmez |
@@ -56,6 +57,8 @@ T.C. Resmî Gazete'nin 1921'den bugüne yayımlanmış bütün sayılarının re
   iki kopya çalıştırılmaz. Siteye erişilemiyorsa proxy, VPN ya da ayna site kullanılmaz: durulur ve bakımcıya söylenir.
 - Künyesi beklenenden farklı çıkan bir dosya (başka bir sayı numarası, «Mükerrer» ibaresi olmayan bir mükerrer) için hiçbir
   şey değiştirilmez: kanıt bakımcıya gösterilir ve kararı beklenir.
+- Günlük işin kullandığı koda (`scripts/yerel_tamamla.py`, `scripts/rgdate.py`) yapılan her değişiklik `tests/` altında
+  sınamasıyla birlikte gelir; sınamalar ağa çıkmaz ve depoda hiçbir dosyayı değiştirmez.
 - `yerel/`, PDF'ler ve görüntü arşivleri commit edilmez.
 - Commit'ler küçük ve mantıklı, iletileri Türkçe olur. Elle yapılan işlerde push etmeden önce bakımcıya sorulur (günlük
   otomatik iş bunun dışındadır; aşağıda).
@@ -71,6 +74,7 @@ python3 scripts/olgular.py son                   # listedeki son asıl sayı ve 
 python3 scripts/site_uret.py --denetle           # bütün site + derleme kapıları (çıkış kodu 1 = bir kapı geçmedi)
 python3 scripts/site_uret.py --yil 1982          # tek yıllık hızlı önizleme
 python3 scripts/atif_dogrula.py                  # atıf karşılaştırmasını kanıtlardan yeniden hesaplar, hiçbir şey yazmaz
+python3 -B -m unittest discover -s tests -v      # sınamalar (ağa çıkmaz, depoya yazmaz; CI: .github/workflows/sinama.yml)
 scripts/guncelle.sh                              # elle günlük rutin: yeni sayılar → site denetimi → commit → onaylı push
 ```
 
