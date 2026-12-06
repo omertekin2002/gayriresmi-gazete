@@ -1,6 +1,8 @@
 # Sınamalar: günlük güncelleme işinin (scripts/yerel_tamamla.py) ayrıştırıcısını, bütünlük denetimini ve `yeni` komutunu
-# ağa çıkmadan sınar (tests/). Her PR'da (hedef dal ne olursa olsun) ve main'e her push'ta çalışır. Yalnızca Python
-# standart kütüphanesi gerekir. Sınamalar deponun geçici bir kopyasında çalışır; çalıştıktan sonra çalışma ağacı temiz kalmalı.
+# ağa çıkmadan sınar (tests/). Her PR'da (hedef dal ne olursa olsun) ve main'e her push'ta çalışır. Python standart
+# kütüphanesi ve node gerekir: tests/test_bul.py arama kutusunun (site/varliklar/bul.js) örneklerini node ile çalıştırır;
+# ubuntu-latest'te node vardır, yoksa sınama CI'da hata verir. Sınamalar deponun geçici bir kopyasında çalışır;
+# çalıştıktan sonra çalışma ağacı temiz kalmalı.
 name: sinama
 
 on:
