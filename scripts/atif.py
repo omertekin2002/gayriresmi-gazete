@@ -1,0 +1,551 @@
+#!/usr/bin/env python3
+"""Resmî Gazete atıflarını komut satırından çözer: sitenin arama kutusunun (site/varliklar/bul.js) Python karşılığı.
+
+  python3 scripts/atif.py "RG 09.11.1982/17863"             # her yanıt için bir satır (bağlantıyla)
+  python3 scripts/atif.py "17863" "9 Kasım 1982" "30473 M2"  # birden çok atıf
+  python3 scripts/atif.py --json "RG 08.12.2001/24670"       # yapılandırılmış yanıtlar (JSON)
+
+Yalnızca Python standart kütüphanesi ve deponun data/ dosyaları (scripts/olgular.py Veri()); ağa çıkmaz, hiçbir dosyaya
+yazmaz. Çözümleyici verisi sitedekiyle aynıdır (olgular.Veri.arama_verisi(): sitede <script id="rg-veri">).
+
+katla(), cozumle() ve yanitlar(), bul.js'teki aynı adlı işlevlerin birebir karşılığıdır: cozumle() aynı anahtarları ve
+değerleri döndürür; yanitlar() aynı sırayla aynı kartları üretir, ama HTML yerine her kart bir sözlüktür (tur, sinif, href,
+satirlar, notlar, baglantilar, çözülen sayi/mukerrer/tarih). tests/test_atif.py ikisini site/sinama/ örnekleriyle node
+üzerinden karşılaştırır; bul.js değişirse bu dosya da aynı biçimde değişmelidir.
+
+Bağlantılar: --json çıktısında «href» sitenin içindeki yol (ör. /sayi/17863/) ya da tam bir dış adres, «url» tam adres.
+Kök adres site/ayarlar.json «kok_url»'den gelir; boşsa deponun GitHub Pages proje adresi (depo_url'den), --kok-url ile
+değiştirilebilir.
+"""
+import argparse, bisect, datetime, functools, json, os, re, sys, unicodedata
+from urllib.parse import urlparse
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(HERE)
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import olgular as O  # noqa: E402
+
+AYARLAR = os.path.join(REPO, 'site', 'ayarlar.json')
+RESMI = 'https://www.resmigazete.gov.tr/'
+GUN_KATLI = ['pazartesi', 'sali', 'carsamba', 'persembe', 'cuma', 'cumartesi', 'pazar']
+
+# JavaScript'in \s kümesi (bul.js'teki düzenli ifadeler); Python'un \s'i Unicode'da biraz farklı karakterleri kapsar.
+_BOS = '\t\n\x0b\x0c\r \xa0 ' + ''.join(map(chr, range(0x2000, 0x200b))) + '    　﻿'
+S = f'[{_BOS}]'
+
+
+def _re(desen):
+    """bul.js düzenli ifadesinin karşılığı: \\d, \\D, \\b JavaScript'teki gibi yalnız ASCII; \\s yerine S kullanılır."""
+    return re.compile(desen.replace(r'\s', S), re.ASCII)
+
+
+# ----------------------------------------------------------------------------- Türkçe katlama (bul.js katla())
+_IZ = re.compile('[̀-ͯ]')
+_KESME = re.compile('[’‘ʼ`´]')
+_EK = re.compile("'[a-z]+")
+_BOSLUK = re.compile(f'{S}+')
+
+
+def katla(s):
+    s = str(s).replace('I', 'ı').replace('İ', 'i').lower()   # toLocaleLowerCase('tr')
+    s = _IZ.sub('', unicodedata.normalize('NFD', s)).replace('ı', 'i')
+    s = _EK.sub('', _KESME.sub("'", s))
+    return _BOSLUK.sub(' ', s).strip(_BOS)   # String.prototype.trim() aynı kümeyi siler
+
+
+# ----------------------------------------------------------------------------- tarih yardımcıları
+def _parca(iso):
+    y, m, d = iso.split('-')
+    return int(y), int(m), int(d)
+
+
+def _tarih(iso):
+    return datetime.date(*_parca(iso))
+
+
+def gecerli(y, m, d):
+    """bul.js gecerli(): Date.UTC 0–99 yıllarını 1900'e ekler, bu yüzden o yıllar geçersiz sayılır."""
+    if y < 100:
+        return False
+    try:
+        datetime.date(y, m, d)
+        return True
+    except ValueError:
+        return False
+
+
+def iso_yaz(y, m, d):
+    return f'{y}-{m:02d}-{d:02d}'
+
+
+def hafta_gunu(iso):
+    return _tarih(iso).weekday()
+
+
+def uzun(iso):
+    y, m, d = _parca(iso)
+    return f'{d} {O.AY[m - 1]} {iso[:4]}'
+
+
+def gunlu(iso):
+    return f'{uzun(iso)} {O.GUN[hafta_gunu(iso)]}'
+
+
+def nokta(iso):
+    return f'{iso[8:10]}.{iso[5:7]}.{iso[:4]}'
+
+
+def hane(a, b):
+    a, b = str(a), str(b)
+    if len(a) != len(b):
+        return ''
+    f = [i for i in range(len(a)) if a[i] != b[i]]
+    if len(f) == 1:
+        return 'Tek hane farklı: yazım hatası olabilir.'
+    if len(f) == 2 and f[1] == f[0] + 1 and a[f[0]] == b[f[1]] and a[f[1]] == b[f[0]]:
+        return 'Rakamlar yer değiştirmiş olabilir.'
+    return ''
+
+
+def aile_metni(n, muk):
+    if not muk:
+        return 'Bu numarayla 1 yayın: asıl sayı.'
+    return (f'Bu numarayla {muk + 1} yayın: asıl sayı + {"bir mükerrer" if muk == 1 else f"{muk} mükerrer"}. '
+            'Aradığınız metin bir mükerrerde olabilir.')
+
+
+def _kart(tur, sinif, satirlar, eylemler, notlar=(), **ek):
+    """bul.js kart(): satirlar kartın paragrafları (ilk satır başlık), eylemler [etiket, href] düğmeleri; ilk düğme «href»."""
+    k = {'tur': tur, 'sinif': sinif, 'alt': False, 'href': eylemler[0][1] if eylemler else None,
+         'satirlar': list(satirlar), 'notlar': [x for x in notlar if x], 'baglantilar': [list(e) for e in eylemler]}
+    k.update({a: d for a, d in ek.items() if d is not None})
+    return k
+
+
+# ----------------------------------------------------------------------------- çözümleyici
+class Cozumleyici:
+    """bul.js kur(V): V, olgular.Veri.arama_verisi() sözlüğü (sitede <script id="rg-veri">)."""
+
+    def __init__(self, V):
+        self.V = V
+        self.D = D = V['d']
+        self.N = len(D)
+        self.bas = _tarih(V['bas'])
+        self.P, c = [], 0
+        for ch in D:
+            if '1' <= ch <= '8':
+                c += 1
+            self.P.append(c)
+        self.ek, self.muk_gunu = {}, {}   # asıl sayısından başka bir günde yayımlanan mükerrer adedi; (n, k) → tarihi
+        for g, liste in V['x'].items():
+            for n, k in liste:
+                if k:
+                    self.ek[n] = self.ek.get(n, 0) + 1
+                    self.muk_gunu[(n, k)] = g
+        ay_re = '|'.join(sorted(V['aylar'], key=len, reverse=True))
+        self.r_tarih_ay = _re(r'(\d{1,2})\s*(?:\.\s*)?(' + ay_re + r')[a-z]*\s*,?\s*(\d{4})')
+        self.r_ay = _re(r'^(?:(' + ay_re + r')[a-z]*\s+(\d{4})|(\d{1,2})\s*[./]\s*(\d{4}))\Z')
+
+    # ------------------------------------------------------------------- bul.js yardımcıları
+    def yol(self, p):
+        return self.V['onek'] + p
+
+    def sayi_url(self, n, k=0):
+        return self.yol(f'/sayi/{n}/') + (f'#m{k}' if k else '')
+
+    def _iso(self, j):
+        return (self.bas + datetime.timedelta(days=j)).isoformat()
+
+    def gun_bilgisi(self, iso):
+        j = (_tarih(iso) - self.bas).days
+        if j < 0:
+            return {'tur': 'once'}
+        if j >= self.N:
+            return {'tur': 'sonra'}
+        c = self.D[j]
+        if c == '0':
+            return {'tur': 'yok', 'j': j}
+        if c == 'x':
+            return {'tur': 'istisna', 'liste': self.V['x'][iso]}
+        n = self.P[j]
+        return {'tur': 'asil', 'n': n, 'muk': int(c) - 1 + self.ek.get(n, 0)}
+
+    def sayi_tarihi(self, n):
+        if n < 1 or n > self.V['son']['sayi']:
+            return None
+        lo = bisect.bisect_left(self.P, n)
+        return {'tarih': self._iso(lo), 'muk': int(self.D[lo]) - 1 + self.ek.get(n, 0)}
+
+    def baska_gun(self, n, k):
+        return self.muk_gunu.get((n, k)) if k else None
+
+    def komsu(self, j, yon):
+        i = j + yon
+        while 0 <= i < self.N:
+            if self.D[i] not in '0x':
+                return {'n': self.P[i], 'tarih': self._iso(i)}
+            i += yon
+        return None
+
+    def muk_ad(self, t, k):
+        if self.V['kural'] == 'baskiyi_izle' and t is not None and t < self.V['gb'] and k == 1:
+            return 'Mükerrer'
+        return f'{k}. Mükerrer'
+
+    # ------------------------------------------------------------------- ayrıştırıcı (bul.js cozumle())
+    def cozumle(self, ham):
+        V = self.V
+        q, s = katla(ham), {'ham': ham}
+        if not q:
+            return s
+        if _MEVZUAT.search(q):
+            s['mevzuat'] = True
+        if _SON.search(q):
+            s['son'] = True
+            return s
+        t = alt = None
+        kalan = q
+        m = _ISO.search(q)
+        if m:
+            t = [int(m[1]), int(m[2]), int(m[3])]
+        else:
+            m = _NOKTALI.search(q)
+            if m:
+                t = [int(m[4]), int(m[3]), int(m[1])]
+                if m[2] == '/' and int(m[1]) <= 12 and int(m[3]) <= 12 and m[1] != m[3]:
+                    alt = [int(m[4]), int(m[1]), int(m[3])]
+            else:
+                m = self.r_tarih_ay.search(q)
+                if m:
+                    t = [int(m[3]), V['aylar'][m[2]], int(m[1])]
+        if m and t:
+            kalan = q.replace(m[0], ' ', 1)
+        rumi = V['rumi']
+        if t:
+            if rumi[0] <= t[0] <= rumi[1]:
+                s['rumi'] = t[0]
+                t[0] += rumi[2]
+            if gecerli(*t):
+                s['tarih'] = iso_yaz(*t)
+            else:
+                s['gecersiz'] = True
+            if alt and gecerli(*alt):
+                s['alt'] = iso_yaz(*alt)
+            w = _GUN.search(kalan)
+            if w:
+                s['gun'] = GUN_KATLI.index(w[1])
+        else:
+            m = self.r_ay.search(q)
+            if m:
+                ay = [int(m[2]), V['aylar'][m[1]]] if m[1] else [int(m[4]), int(m[3])]
+                if rumi[0] <= ay[0] <= rumi[1]:
+                    ay[0] += rumi[2]
+                if 1 <= ay[1] <= 12:
+                    s['ay'] = ay
+                    return s
+            m = _YIL.search(q)
+            if m:
+                s['yil'] = int(m[1])
+                return s
+        # mükerrer işareti
+        m = _MUK_SOZ.search(kalan)
+        if m:
+            s['k'] = int(m[2])
+            kalan = kalan.replace(m[0], m[1] + ' ', 1)
+        else:
+            m = _MUK_M.search(kalan)
+            if m:
+                s['k'] = int(m[2])
+                kalan = kalan.replace(m[0], ' ' + m[1] + ' ', 1)
+            elif 'mukerrer' in kalan:
+                s['k'] = 1
+                s['kSirasiz'] = True
+            elif not t:
+                m = _MUK_BOLU.search(kalan)
+                if m:
+                    s['k'] = int(m[2])
+                    kalan = m[1]
+        sayilar = [x for x in map(int, _RAKAM.findall(kalan)) if 0 < x < 1e6]
+        if sayilar:
+            s['n'] = sayilar[0]
+        if len(sayilar) > 1 and not t:
+            s['fazla'] = sayilar[1:]
+        return s
+
+    # ------------------------------------------------------------------- yanıt kartları
+    def sayi_karti(self, n, k=0, ust=None):
+        b = self.sayi_tarihi(n)
+        if not b:
+            return self.sonraki_karti(n)
+        notlar = []
+        if k and k > b['muk']:
+            notlar.append('Bu numaranın ' + (f"{b['muk']} mükerreri var; {k}. mükerrer listede yok." if b['muk'] else 'mükerreri yok.'))
+        hedef = k if k and k <= b['muk'] else 0
+        mt = self.baska_gun(n, hedef)
+        t = mt or b['tarih']
+        if mt:
+            notlar.append(f"Asıl sayı {n} başka bir günde yayımlandı: {gunlu(b['tarih'])}.")
+        ad = self.muk_ad(t, hedef) if hedef else None
+        satirlar = ([ust] if ust else []) + [f'Sayı {n}' + (f' · {ad}' if ad else '') + f' · {gunlu(t)}', aile_metni(n, b['muk'])]
+        return _kart('sayi', '', satirlar + notlar, [[f'{n}' + (f' {ad}' if ad else '') + ' sayfasını aç', self.sayi_url(n, hedef)]],
+                     notlar, sayi=n, mukerrer=hedef, mukerrer_adi=ad, tarih=t)
+
+    def sonraki_karti(self, n):
+        son = self.V['son']
+        return _kart('sayi', '', [f'Sayı {n} henüz listede yok.',
+                                  f"Listedeki son sayı {son['sayi']} ({nokta(son['tarih'])}). Daha yeni sayılar için resmî siteye bakın."],
+                     [['Listedeki son sayı', self.sayi_url(son['sayi'])], ['resmigazete.gov.tr', RESMI]])
+
+    def tarih_karti(self, t, s=None):
+        b, V = self.gun_bilgisi(t), self.V
+        ek = []
+        if s and s.get('gun') is not None and s['gun'] != hafta_gunu(t):
+            ek.append(f"Yazdığınız gün adı ({O.GUN[s['gun']]}) bu tarihle uyuşmuyor.")
+        if s and s.get('rumi'):
+            ek.append(f"Rumi {s['rumi']} yılı miladi {t[:4]} olarak okundu.")
+        if b['tur'] == 'once':
+            return _kart('tarih', '', [gunlu(t), V['kurulus']] + ek, [['Sayı 1', self.sayi_url(1)]], ek, tarih=t)
+        if b['tur'] == 'sonra':
+            son = V['son']
+            return _kart('tarih', '', [gunlu(t), f"Listenin son güncellemesinden sonra: liste {nokta(son['tarih'])} tarihli "
+                                                 f"{son['sayi']} numaralı sayıya kadar."] + ek,
+                         [['Resmî sitede bu günün fihristi', f'{RESMI}fihrist?tarih={t}'], ['Listedeki son sayı', self.sayi_url(son['sayi'])]],
+                         ek, tarih=t)
+        if b['tur'] == 'yok':
+            o, x = self.komsu(b['j'], -1), self.komsu(b['j'], 1)
+            arada = ((f"{o['n']} ({nokta(o['tarih'])})" if o else '') + (' ve ' if o and x else '')
+                     + (f"{x['n']} ({nokta(x['tarih'])})" if x else ''))
+            eylem = [['Bu günün sayfası', self.yol(f'/tarih/{t}/')]]
+            if o:
+                eylem.append([f"‹ {o['n']}", self.sayi_url(o['n'])])
+            if x:
+                eylem.append([f"{x['n']} ›", self.sayi_url(x['n'])])
+            return _kart('tarih', '', [f'{gunlu(t)} · yayım yok',
+                                       f'Bu tarihte Resmî Gazete yayımlanmadı. Numara atlanmadı: {arada} art arda sayılar.'] + ek,
+                         eylem, ek, tarih=t, yayim=False)
+        if b['tur'] == 'istisna':
+            n, k = b['liste'][0]
+            ad = self.muk_ad(t, k)
+            return _kart('tarih', '', [gunlu(t), f'Bu tarihte yalnız {n} numaralı sayının {ad} yayımlandı.'] + ek,
+                         [[f'{n} {ad}', self.sayi_url(n, k)]], ek, sayi=n, mukerrer=k, mukerrer_adi=ad, tarih=t)
+        return _kart('tarih', '', [f"Sayı {b['n']} · {gunlu(t)}", aile_metni(b['n'], b['muk'])] + ek,
+                     [[f"{b['n']} sayfasını aç", self.sayi_url(b['n'])]], ek, sayi=b['n'], mukerrer=0, tarih=t)
+
+    def eslesme_karti(self, t, n, s):
+        b, nb, k = self.gun_bilgisi(t), self.sayi_tarihi(n), s.get('k')
+        not_ = ''
+        # yalnız mükerrer yayımlanan gün (istisna): atıftaki numara o günün mükerrerlerinden biriyse uyuşur
+        if b['tur'] == 'istisna' and nb:
+            bu = [p for p in b['liste'] if p[0] == n and p[1]]
+            sec = 0
+            if k and not s.get('kSirasiz'):
+                for p in bu:
+                    if p[1] == k:
+                        sec = k
+            elif bu:
+                sec = bu[0][1]
+                if len(bu) > 1:
+                    not_ = f'Sıra yazılmamış; bu tarihte bu numaranın {len(bu)} mükerreri var, ilki açılıyor.'
+            if sec:
+                ad = self.muk_ad(t, sec)
+                notlar = [f"Asıl sayı {n} başka bir günde yayımlandı: {gunlu(nb['tarih'])}.", not_]
+                return _kart('eslesme', 'uyusur', ['✓ Tarih ile sayı uyuşuyor', f'Sayı {n} · {ad} · {gunlu(t)}', aile_metni(n, nb['muk'])]
+                             + [x for x in notlar if x], [[f'{n} {ad} sayfasını aç', self.sayi_url(n, sec)]], notlar,
+                             sayi=n, mukerrer=sec, mukerrer_adi=ad, tarih=t)
+        if b['tur'] == 'asil' and b['n'] == n:
+            # atıftaki mükerrer asıl sayının gününde değilse uyuşmaz (sıra yazılmamışsa bu günün ilk mükerreri seçilir)
+            if k and k <= b['muk'] and self.baska_gun(n, k) and s.get('kSirasiz'):
+                for j in range(1, b['muk'] + 1):
+                    if not self.baska_gun(n, j):
+                        k = j
+                        break
+            if not (k and k <= b['muk'] and self.baska_gun(n, k)):
+                if k and k > b['muk']:
+                    not_ = 'Bu numaranın ' + (f"{b['muk']} mükerreri var; {k}. mükerrer listede yok." if b['muk'] else 'mükerreri yok.')
+                elif s.get('kSirasiz') and b['muk'] > 1:
+                    not_ = f"Sıra yazılmamış; bu numaranın {b['muk']} mükerreri var, ilki açılıyor."
+                h = k if k and k <= b['muk'] else 0
+                ad = self.muk_ad(t, h) if h else None
+                return _kart('eslesme', 'uyusur', ['✓ Tarih ile sayı uyuşuyor', f'Sayı {n}' + (f' · {ad}' if ad else '') + f' · {gunlu(t)}',
+                                                   aile_metni(n, b['muk'])] + ([not_] if not_ else []),
+                             [[f'{n}' + (f' {ad}' if ad else '') + ' sayfasını aç', self.sayi_url(n, h)]], [not_],
+                             sayi=n, mukerrer=h, mukerrer_adi=ad, tarih=t)
+        satirlar, eylem, notlar = [], [], []
+        mt = self.baska_gun(n, k) if nb and k and k <= nb['muk'] else None
+        if mt:
+            satirlar.append(f'{n} {self.muk_ad(mt, k)} → {gunlu(mt)}')
+            eylem.append([f'{n} {self.muk_ad(mt, k)} sayfasını aç', self.sayi_url(n, k)])
+        if nb:
+            satirlar.append(f"{n} sayılı Resmî Gazete → {gunlu(nb['tarih'])}")
+            eylem.append([f'{n} sayısını aç', self.sayi_url(n)])
+        else:
+            satirlar.append(f"{n} numaralı sayı listede yok (son sayı {self.V['son']['sayi']}).")
+        tarihteki = None
+        if b['tur'] == 'asil' and b['n'] == n:
+            satirlar.append(f'{nokta(t)} tarihinde {n} numaralı asıl sayı yayımlandı; {self.muk_ad(mt, k).lower()} o gün yayımlanmadı.')
+            tarihteki = n
+        elif b['tur'] == 'asil':
+            tarihteki = b['n']
+            satirlar.append(f"{nokta(t)} tarihli sayı → {b['n']}")
+            eylem.append([f"{b['n']} sayısını aç", self.sayi_url(b['n'])])
+            ipucu = hane(n, b['n'])
+            if ipucu:
+                satirlar.append(ipucu)
+                notlar.append(ipucu)
+        elif b['tur'] == 'yok':
+            satirlar.append(f'{nokta(t)} tarihinde yayım yok.')
+            eylem.append(['Bu günün sayfası', self.yol(f'/tarih/{t}/')])
+        elif b['tur'] == 'istisna':
+            satirlar.append(f"{nokta(t)} tarihinde yalnız {b['liste'][0][0]} numaralı sayının mükerreri yayımlandı.")
+        else:
+            satirlar.append(f'{nokta(t)} listenin kapsamı dışında.')
+        # çözülen değerler: atıftaki numaranın kendi yayını (ilk bağlantının açtığı sayfa)
+        ek = {}
+        if nb:
+            ek = {'sayi': n, 'mukerrer': k if mt else 0, 'mukerrer_adi': self.muk_ad(mt, k) if mt else None, 'tarih': mt or nb['tarih']}
+        return _kart('eslesme', 'uyusmaz', ['✕ Tarih ile sayı uyuşmuyor'] + satirlar, eylem, notlar,
+                     atif_tarihi=t, tarihteki_sayi=tarihteki, **ek)
+
+    def yil_karti(self, y, ay=None):
+        ilk, son = int(self.V['bas'][:4]), int(self.V['son']['tarih'][:4])
+        if y < ilk or y > son:
+            return _kart('yil', '', [f'{y}' + (f' {O.AY[ay - 1]}' if ay else ''), f'Liste {ilk}–{son} yıllarını kapsıyor.'], [],
+                         yil=y, ay=ay)
+        on = f'{O.AY[ay - 1]} ' if ay else ''
+        return _kart('yil', '', [f'{on}{y} yılı', 'O yılın bütün sayıları, ay ay.'],
+                     [[f'{on}{y} listesi', self.yol(f'/yil/{y}/') + (f'#{O.AY_SLUG[ay - 1]}' if ay else '')]], yil=y, ay=ay)
+
+    def yardim_karti(self, mevzuat):
+        ornek = ('Örnek biçimler: bir sayı numarası, «gün ay yıl» ya da «gg.aa.yyyy» biçiminde bir tarih, «tarih/sayı» '
+                 'biçiminde bir atıf, «numara M1» biçiminde bir mükerrer.')
+        if mevzuat:
+            return _kart('yardim', '', ['Kanun ya da karar numarasıyla arama henüz yok.',
+                                        "Resmî Gazete'nin tarihini ya da sayısını yazın; kanun metinleri için mevzuat.gov.tr.", ornek],
+                         [['mevzuat.gov.tr', 'https://www.mevzuat.gov.tr/']])
+        return _kart('yardim', '', ['Bunu çözemedik.', ornek], [['Yıllar', self.yol('/yil/')]])
+
+    def yanitlar(self, ham):
+        V = self.V
+        s, out = self.cozumle(ham), []
+        if not katla(ham):
+            return out
+        if s.get('son'):
+            return [self.sayi_karti(V['son']['sayi'], 0, f"Listedeki son sayı ({nokta(V['son']['tarih'])})")]
+        if s.get('tarih') and s.get('n'):
+            out.append(self.eslesme_karti(s['tarih'], s['n'], s))
+        elif s.get('tarih'):
+            out.append(self.tarih_karti(s['tarih'], s))
+        elif s.get('ay'):
+            out.append(self.yil_karti(*s['ay']))
+        elif s.get('yil'):
+            out.append(self.yil_karti(s['yil']))
+        elif s.get('n'):
+            ilk, son = int(V['bas'][:4]), int(V['son']['tarih'][:4])
+            if not s.get('k') and ilk <= s['n'] <= son and not s.get('fazla'):
+                out.append(self.yil_karti(s['n']))
+            out.append(self.sayi_karti(s['n'], s.get('k')))
+        if s.get('alt') and s['alt'] != s.get('tarih'):
+            a = self.tarih_karti(s['alt'])
+            a['alt'] = True
+            a['satirlar'].insert(0, 'Ay/gün olarak okunursa:')
+            out.append(a)
+        if s.get('gecersiz'):
+            out.insert(0, _kart('gecersiz', 'uyusmaz', ['Böyle bir tarih yok.'], []))
+        if s.get('mevzuat'):
+            out.append(self.yardim_karti(True))
+        if not out:
+            out.append(self.yardim_karti(False))
+        return out
+
+
+_MEVZUAT = _re(r'\b(kanun|kanunu|karari|kararname|khk|cbk|yonetmelik|teblig|genelge)\b')
+_SON = _re(r'^(son|en son|sonuncu|son sayi|bugun|bugunku|guncel)\Z')
+_ISO = _re(r'(\d{4})-(\d{1,2})-(\d{1,2})')
+_NOKTALI = _re(r'(\d{1,2})\s*([./-])\s*(\d{1,2})\s*\2\s*(\d{4})')
+_YIL = _re(r'^(\d{4})\s*(?:yili|yil)\Z')
+_GUN = _re(r'\b(pazartesi|cumartesi|carsamba|persembe|pazar|sali|cuma)\b')
+_MUK_SOZ = _re(r'(^|\D)(\d)\s*\.?\s*(?:inci|nci|uncu|ncu|nc)?\s*mukerrer')
+_MUK_M = _re(r'(\d+)\s*[- ]?\s*m\s*(\d)\b')
+_MUK_BOLU = _re(r'^\s*(\d{1,5})\s*/\s*(\d)\s*\Z')
+_RAKAM = _re(r'\d+')
+
+
+# ----------------------------------------------------------------------------- varsayılan veri ve kök adres
+def ayarlar():
+    with open(AYARLAR, encoding='utf-8') as f:
+        return json.load(f)
+
+
+@functools.lru_cache(maxsize=None)
+def varsayilan():
+    """Deponun data/ dosyalarından, sitenin mükerrer adlandırma kuralıyla kurulan çözümleyici (ilk çağrıda okunur)."""
+    return Cozumleyici(O.Veri().arama_verisi(ayarlar()['mukerrer_atif_kurali'], ''))
+
+
+def cozumle(ham):
+    return varsayilan().cozumle(ham)
+
+
+def yanitlar(ham):
+    return varsayilan().yanitlar(ham)
+
+
+def kok_adres(ayar):
+    """Bağlantıların kökü: ayarlar.json «kok_url», yoksa deponun GitHub Pages proje adresi (depo_url'den)."""
+    if ayar.get('kok_url'):
+        return ayar['kok_url'].rstrip('/')
+    sahip, depo = urlparse(ayar['depo_url']).path.strip('/').split('/')[:2]
+    return f'https://{sahip.lower()}.github.io/{depo}'
+
+
+def mutlak(href, kok):
+    return kok + href if href and href.startswith('/') else href
+
+
+# ----------------------------------------------------------------------------- komut satırı
+def satir(k, kok):
+    """Bir yanıtın okunur özeti: ilk satır «✓ Sayı 17863 · 09.11.1982 · https://…», altında girintili notlar."""
+    isaret = {'uyusur': '✓', 'uyusmaz': '✕'}.get(k['sinif'], '→')
+    govde = k['satirlar'][1:] if k['alt'] else k['satirlar']
+    if k['tur'] == 'eslesme' and k['sinif'] == 'uyusmaz':
+        ozet, ekler = 'Tarih ile sayı uyuşmuyor', govde[1:]
+    elif k.get('sayi') is not None and k.get('tarih'):
+        ozet = f"Sayı {k['sayi']}" + (f" · {k['mukerrer_adi']}" if k.get('mukerrer') else '') + f" · {nokta(k['tarih'])}"
+        ekler = k['notlar']
+    else:
+        ozet, ekler = govde[0], govde[1:]
+    if k['alt']:
+        ozet = 'Ay/gün olarak okunursa: ' + ozet
+    url = mutlak(k['href'], kok)
+    return '\n'.join([f'{isaret} {ozet}' + (f' · {url}' if url else '')] + [f'    {x}' for x in ekler])
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description="Resmî Gazete atıflarını çözer (sitenin arama kutusuyla aynı yanıtlar).")
+    ap.add_argument('atif', nargs='+', help='atıf, tarih ya da sayı (ör. "RG 09.11.1982/17863", "17863", "30473 M2")')
+    ap.add_argument('--json', action='store_true', help='yanıtları yapılandırılmış JSON olarak yaz')
+    ap.add_argument('--kok-url', default=None, help='bağlantıların kökü (yoksa site/ayarlar.json, o da boşsa GitHub Pages adresi)')
+    a = ap.parse_args(argv)
+    kok = (a.kok_url or '').rstrip('/') or kok_adres(ayarlar())
+    R = varsayilan()
+    if a.json:
+        out = []
+        for q in a.atif:
+            ys = R.yanitlar(q)
+            for y in ys:
+                y['url'] = mutlak(y['href'], kok)
+            out.append({'atif': q, 'cozumleme': R.cozumle(q), 'yanitlar': ys})
+        json.dump(out, sys.stdout, ensure_ascii=False, indent=2)
+        sys.stdout.write('\n')
+        return 0
+    for i, q in enumerate(a.atif):
+        if len(a.atif) > 1:
+            print(('\n' if i else '') + f'» {q}')
+        for y in R.yanitlar(q):
+            print(satir(y, kok))
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

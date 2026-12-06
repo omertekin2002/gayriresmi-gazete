@@ -36,5 +36,15 @@
   {"q": "01.05.1927/588", "sinif": "uyusur", "ilk_baglanti": "/sayi/588/#m1", "not": "sıra yazılmamış; o gün 588'in tek mükerreri var"},
   {"q": "RG 28.04.1927/588 M1", "sinif": "uyusmaz", "ilk_baglanti": "/sayi/588/#m1", "icerir": ["588 Mükerrer → 1 Mayıs 1927 Pazar"], "not": "mükerrer asıl sayının tarihiyle anılmış"},
   {"q": "588 M1", "kart_sayisi": 1, "ilk_baglanti": "/sayi/588/#m1", "icerir": ["Sayı 588 · Mükerrer · 1 Mayıs 1927 Pazar"]},
-  {"q": "09.07.2018 tarihli ve 30473 (Mükerrer) sayılı", "sinif": "uyusur", "ilk_baglanti": "/sayi/30473/#m1", "icerir": ["Sıra yazılmamış; bu numaranın 4 mükerreri var"]}
+  {"q": "09.07.2018 tarihli ve 30473 (Mükerrer) sayılı", "sinif": "uyusur", "ilk_baglanti": "/sayi/30473/#m1", "icerir": ["Sıra yazılmamış; bu numaranın 4 mükerreri var"]},
+  {"q": "RG 09.11.1982/17864", "sinif": "uyusmaz", "ilk_baglanti": "/sayi/17864/", "icerir": ["09.11.1982 tarihli sayı → 17863", "Tek hane farklı: yazım hatası olabilir."]},
+  {"q": "29.10.2002 tarihli ve 24920 sayılı", "sinif": "uyusmaz", "ilk_baglanti": "/sayi/24920/", "icerir": ["29.10.2002 tarihinde yayım yok."]},
+  {"q": "RG 09.11.1982/99999", "sinif": "uyusmaz", "ilk_baglanti": "/sayi/17863/", "icerir": ["99999 numaralı sayı listede yok"]},
+  {"q": "RG 01.01.1900/5", "sinif": "uyusmaz", "ilk_baglanti": "/sayi/5/", "icerir": ["01.01.1900 listenin kapsamı dışında."]},
+  {"q": "01.05.1927/589", "sinif": "uyusmaz", "ilk_baglanti": "/sayi/589/", "icerir": ["01.05.1927 tarihinde yalnız 588 numaralı sayının mükerreri yayımlandı."], "not": "yalnız mükerrer yayımlanan günde başka bir numara"},
+  {"q": "RG 09.11.1982/17863 M5", "sinif": "uyusur", "ilk_baglanti": "/sayi/17863/", "icerir": ["Bu numaranın 1 mükerreri var; 5. mükerrer listede yok."]},
+  {"q": "RG 28.02.1337/4", "sinif": "uyusur", "ilk_baglanti": "/sayi/4/", "not": "Rumi yıllı tarih/sayı atfı"},
+  {"q": "Teşrinisani 1338", "kart_sayisi": 1, "ilk_baglanti": "/yil/1922/#kasim", "not": "eski ay adı ve Rumi yıl"},
+  {"q": "1900 yılı", "kart_sayisi": 1, "icerir": ["yıllarını kapsıyor"], "not": "kapsam dışı yıl: bağlantısız kart"},
+  {"q": "588 mükerrer", "kart_sayisi": 1, "ilk_baglanti": "/sayi/588/#m1", "icerir": ["Asıl sayı 588 başka bir günde yayımlandı"]}
 ]
