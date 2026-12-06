@@ -23,6 +23,8 @@ Günlük güncelleme rutini: `scripts/guncelle.sh` (yeni sayılar → site denet
 | Alan adı | `kok_url` | boş: kanonik bağlantılar `http://localhost:8000` gösteriyor |
 | Mükerrer atıf kuralı | `mukerrer_atif_kurali` | `baskiyi_izle` (araştırmanın önerisi); `hep_sira` da hazır |
 | İngilizce katman | `ingilizce_katman` | kapalı |
+| Listenin nasıl güncellendiği (`/hakkinda/` ve `/son/` metni) | `guncelleme` | `gunluk_otomatik`: her gün kendiliğinden (`scripts/guncelle.sh --otomatik`); `elle` eski «elle, düzensiz aralıklarla» ifadesini geri getirir. Başka bir değer derlemeyi durdurur |
+| Bakım durumu | `bakim_durumu` | `etkin`; bakım durursa `sinirli` (sayfalar listenin tarihli bir başvuru olarak kaldığını söyler, `guncelleme` ne olursa olsun) |
 | Hakkında sayfasındaki kimlik ve iletişim bilgisi | `site/sablon/hakkinda.html` | yalnızca «tek kişi, gönüllü» ve GitHub bağlantısı |
 
 ## Yayından önce (araştırma raporu §8 Aşama 0 ve §9)

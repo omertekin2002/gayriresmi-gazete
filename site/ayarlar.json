@@ -10,5 +10,7 @@
   "_ingilizce_katman": "Sayı sayfalarında tek satırlık İngilizce açıklama ve /en/ sayfası. Karar bekliyor (§9, 6. karar); şimdilik kapalı.",
   "depo_url": "https://github.com/omertekin2002/gayriresmi-gazete",
   "bakim_durumu": "etkin",
-  "_bakim_durumu": "«etkin» ya da «sinirli». Bakım durursa «sinirli» yapılır; sayfalar listenin tarihli bir başvuru olarak kaldığını söyler."
+  "_bakim_durumu": "«etkin» ya da «sinirli». Bakım durursa «sinirli» yapılır; sayfalar listenin tarihli bir başvuru olarak kaldığını söyler.",
+  "guncelleme": "gunluk_otomatik",
+  "_guncelleme": "Listenin nasıl güncellendiği; /hakkinda/ ve /son/ sayfalarındaki metin buradan üretilir. «gunluk_otomatik»: her gün kendiliğinden (scripts/guncelle.sh --otomatik, 06.12.2026'dan beri; AGENTS.md «Günlük otomatik güncelleme»). «elle»: elle ve düzensiz aralıklarla. Başka bir değer derlemeyi durdurur. Günlük iş kalıcı olarak durursa «elle» ya da bakim_durumu «sinirli» yapılır."
 }

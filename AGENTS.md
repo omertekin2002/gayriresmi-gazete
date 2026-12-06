@@ -86,6 +86,9 @@ yerelde atlanır, CI'da hata verir.
 ## Günlük otomatik güncelleme
 
 Liste 06.12.2026'dan beri her gün kendiliğinden güncellenir.
+Sitenin bunu söyleyen metni (`/hakkinda/`, `/son/`) `site/ayarlar.json`'daki `guncelleme` ayarından (`gunluk_otomatik`)
+üretilir; iş kalıcı olarak durursa ya da biçimi değişirse metin elle değil o ayarla (gerekirse `bakim_durumu: "sinirli"`)
+değiştirilir.
 
 - **Nerede:** bakımcının Türkiye'deki, sürekli açık Ubuntu bilgisayarında, yalnızca bu iş için tutulan ayrı bir klonda:
   `~/gayriresmi-gazete-otomatik`. Bu klon elle düzenlenmez; orada commit atılmaz, dal değiştirilmez.

@@ -55,6 +55,47 @@ def yayin_kisa(y):
     return y.yayin_adi[len('T.C. '):] if y.yayin_adi.startswith('T.C. ') else y.yayin_adi
 
 
+GUNCELLEME_BICIMLERI = ('gunluk_otomatik', 'elle')   # site/ayarlar.json «guncelleme»
+BAKIM_DURUMLARI = ('etkin', 'sinirli')                  # site/ayarlar.json «bakim_durumu»
+
+
+def guncelleme_bicimi(ayar):
+    """site/ayarlar.json «guncelleme» değeri; eksik ya da bilinmeyen değer ValueError (sessizce bir ifade seçilmez)."""
+    g = ayar.get('guncelleme')
+    if g not in GUNCELLEME_BICIMLERI:
+        raise ValueError(f'site/ayarlar.json «guncelleme» geçersiz: {g!r} (geçerli değerler: {", ".join(GUNCELLEME_BICIMLERI)})')
+    return g
+
+
+def bakim_durumu(ayar):
+    """site/ayarlar.json «bakim_durumu» değeri (yoksa «etkin»); bilinmeyen değer ValueError."""
+    b = ayar.get('bakim_durumu', 'etkin')
+    if b not in BAKIM_DURUMLARI:
+        raise ValueError(f'site/ayarlar.json «bakim_durumu» geçersiz: {b!r} (geçerli değerler: {", ".join(BAKIM_DURUMLARI)})')
+    return b
+
+
+def bakim_metni(ayar, olusturma, son_sayi, son_tarih):
+    """/hakkinda/ sayfasının «Bakım durumu» metni: «bakim_durumu» ve «guncelleme» ayarlarından."""
+    if bakim_durumu(ayar) == 'sinirli':
+        return (f'Sınırlı. Liste artık düzenli güncellenmiyor; {O.tarih_nokta(son_tarih)} tarihine kadarki sayılar için tarihli '
+                f'bir başvuru olarak duruyor.')
+    nasil = {'gunluk_otomatik': "her gün, Türkiye'deki bir bilgisayardan kendiliğinden",
+             'elle': "elle, Türkiye'den ve düzensiz aralıklarla"}[guncelleme_bicimi(ayar)]
+    return (f'Etkin. Liste {nasil} güncellenir; son güncelleme {O.tarih_nokta(olusturma)}, '
+            f'listedeki son sayı {son_sayi} ({O.tarih_nokta(son_tarih)}).')
+
+
+def guncelleme_cumlesi(ayar):
+    """/son/ sayfasında listenin nasıl güncellendiğini söyleyen cümle (HTML)."""
+    if bakim_durumu(ayar) == 'sinirli':
+        nasil = 'Liste artık düzenli güncellenmiyor'
+    else:
+        nasil = {'gunluk_otomatik': 'Liste her gün kendiliğinden güncellenir',
+                 'elle': 'Liste elle güncellenir'}[guncelleme_bicimi(ayar)]
+    return f'{nasil}; daha yeni sayılar için <a href="{RESMI_ANA}">resmigazete.gov.tr</a>.'
+
+
 class Site:
     def __init__(self, v, ayar, cikti, kok_url, yil=None):
         self.v, self.ayar, self.cikti, self.yil = v, ayar, cikti, yil
@@ -500,7 +541,7 @@ class Site:
              f'<p class="tarih-satiri">Sayı <a href="{self.u(f"/sayi/{a.sayi}/")}"><b class="num">{a.sayi}</b></a> · '
              f'{O.tarih_gunlu(a.tarih)}{f" · {mk} mükerrer" if mk else ""}</p></div>',
              f'<p>Liste {O.tarih_nokta(v.son_tarih)} tarihine kadar; son güncelleme {O.tarih_nokta(v.olusturma)}. '
-             f'Liste elle güncellenir; daha yeni sayılar için <a href="{RESMI_ANA}">resmigazete.gov.tr</a>.</p>',
+             f'{guncelleme_cumlesi(self.ayar)}</p>',
              '<p id="tazelik" class="tazelik" hidden></p>',
              f'<p class="kucuk">Bu sayfa her güncellemede değişir. Kalıcı bağlantı: <a href="{self.u(f"/sayi/{a.sayi}/")}">'
              f'{h(self.mutlak(f"/sayi/{a.sayi}/"))}</a></p>',
@@ -514,10 +555,7 @@ class Site:
     def hakkinda_sayfasi(self):
         v = self.v
         lisans = self.lisans_metni()
-        bakim = {'etkin': f'Etkin. Liste elle, Türkiye\'den ve düzensiz aralıklarla güncellenir; son güncelleme {O.tarih_nokta(v.olusturma)}, '
-                          f'listedeki son sayı {v.son_sayi} ({O.tarih_nokta(v.son_tarih)}).',
-                 'sinirli': f'Sınırlı. Liste artık düzenli güncellenmiyor; {O.tarih_nokta(v.son_tarih)} tarihine kadarki sayılar için tarihli '
-                            f'bir başvuru olarak duruyor.'}[self.ayar.get('bakim_durumu', 'etkin')]
+        bakim = bakim_metni(self.ayar, v.olusturma, v.son_sayi, v.son_tarih)
         govde = self.sablon_govde('hakkinda.html', kapsam=f'{O.tarih_uzun(v.ilk_tarih)} – {O.tarih_uzun(v.son_tarih)} arasında',
                                   yurutucu='Proje tek kişi tarafından, gönüllü olarak yürütülür.', bakim=bakim, lisans=lisans,
                                   gunluk_bas=O.tarih_nokta(v.gunluk_baslangic))
@@ -869,6 +907,11 @@ def main():
         return
     with open(os.path.join(SITE, 'ayarlar.json'), encoding='utf-8') as f:
         ayar = json.load(f)
+    try:
+        guncelleme_bicimi(ayar)
+        bakim_durumu(ayar)
+    except ValueError as e:
+        sys.exit(f'site_uret.py: {e}')
     kok = a.kok_url or ayar.get('kok_url')
     uyarilar = []
     if not kok:
