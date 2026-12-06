@@ -169,7 +169,7 @@ class Cozumleyici:
                          r'(?:\(? *(' + _A_MUK + r') *\)? *)?' + _A_RG + r'(?: *\( *(' + _A_MUK + r') *\))?')
         self.r_kunye = _re(_A_RG + r' *[:,]? *(?:tarihi? *(?:ve *sayisi)? *:? *)?(' + tarih + r') *(?:[,/;-] *)*(?:' + _A_RG + ' *)?'
                            r'(?:(?:sayisi|sayi|no) *\.? *:? *)?(' + _A_SAYI + r')(?: *-? *m *([1-9])\b| *\(? *(' + _A_MUK + r') *\)?)?'
-                           r'(?! *(?:sayi|numara|nolu|no\b|kanun|\.? *(?:madde|fikra|bent)))')
+                           r'(?! *(?:sayili\b|numara|nolu|no\b|kanun|\.? *(?:madde|fikra|bent)))')
         self.r_tarih_ay_tam = _re(r'^(\d{1,2}) *(?:\. *)?(' + ay_re + r')[a-z]* *,? *(\d{4})\Z')
 
     # ------------------------------------------------------------------- bul.js yardımcıları
@@ -532,9 +532,10 @@ class Cozumleyici:
                 sonuc, k = 'cozulemedi', self.sonraki_karti(c['n'])
             elif sonuc not in ('uyusur', 'uyusmaz'):
                 sonuc = 'cozulemedi'
-            if sonuc == 'uyusur':
-                m = re.search(r'#m(\d+)\Z', k['href'])
-                h = int(m[1]) if m else 0
+            m = re.search(r'#m(\d+)\Z', k['href'] or '')
+            h = int(m[1]) if m else 0
+            # kopyalanacak atıf yalnızca istenen yayın bulunduysa (listede olmayan bir mükerrer asıl sayıyla değiştirilmez)
+            if sonuc == 'uyusur' and not (c.get('k') and (not h or (not c.get('kSirasiz') and c['k'] != h))):
                 kopya = (f"{nokta(c['tarih'])} tarihli ve {c['n']}" + (f" ({self.muk_ad(c['tarih'], h)})" if h else '')
                          + ' sayılı Resmî Gazete')
             out.append({**a, 'sonuc': sonuc, 'kart': k, 'kopya': kopya})

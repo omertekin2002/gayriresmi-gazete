@@ -40,7 +40,7 @@ EK_METINLER = [
     "9 KASIM 1982 TARİHLİ VE 17863 SAYILI RESMÎ GAZETE'NİN", 'resmı gazete 09.11.1982/17863', 'Resmî Gazete 09.11.1982/17863',
     'RG’de 09.11.1982/17863', "R.G.'de: 9.11.1982, Sayı: 17863", '1982-11-09 tarihli ve 17863 sayılı RG',
     '09.11.1982 tarihli ve 17863 sayılı ve 13.10.1994 tarihli ve 22079 sayılı Resmî Gazete', 'RG 09.11.1982/17863/M1',
-    'RG 09.11.1982 17863 3 üncü Mükerrer', 'RG 09.07.2018/30473 (3’üncü Mükerrer)', 'ﬁ RG 09.11.1982/17863', 'Rg 31.02.2001/123',
+    'RG 09.11.1982 17863 3 üncü Mükerrer', 'RG 09.11.1982/17863 sayısında yayımlanan', 'RG 12.10.2004/25611 2. Mükerrer', 'RG 09.07.2018/30473 (3’üncü Mükerrer)', 'ﬁ RG 09.11.1982/17863', 'Rg 31.02.2001/123',
     'RG 5/3/1990/20452', 'RG 01.01.0999/5', 'Ǆ İı RG 07.02.1921/1', 'RG 09.11.1982 - 17863 sayılı Kanun', 'RG 12.10.2004\n2. madde',
     'Resmî Gazete Tarih ve Sayısı: 12.10.2004 - 25611', 'RG 9 Kasım 1982, 17863', 'RG 9 Kas 1982 17863', 'RG 112.10.2004/25611',
     '12.10.2004 tarihli ve 25611 sayılı T.C. Resmî Gazete', '12.10.2004 tarihinde 25611 sayılı Resmî Gazete', 'RG 2004-10-12/25611 M9',
@@ -152,7 +152,8 @@ class Beklentiler(Ortak):
                     self.assertIn(parca, metin)
                 for d in ds:
                     self.assertEqual(o['metin'][d['bas']:d['son']], d['metin'])
-                    self.assertEqual(d['kopya'] is not None, d['sonuc'] == 'uyusur')
+                    if d['kopya']:
+                        self.assertEqual(d['sonuc'], 'uyusur')
 
     def test_ayikla(self):
         # issue #16: kanun atfı değil, yalnızca Resmî Gazete ibaresine bağlı tarih + sayı
@@ -166,11 +167,16 @@ class Beklentiler(Ortak):
         self.assertEqual(a('RG 9 Kasım 1982, 17863'), ['09.11.1982/17863'])
         self.assertEqual(a('İSTANBUL RG 9/11/1982 17863'), ['09.11.1982/17863'])
         self.assertEqual(a('RG 09.11.1982/17863 sayılı Kanun'), [])
+        self.assertEqual(a('RG 09.11.1982/17863 sayısında yayımlanan karar'), ['09.11.1982/17863'])
         self.assertEqual(a("Kanun, Resmî Gazete'de 12.10.2004 tarihinde yayımlandı; 5237 sayılı"), [])
         self.assertEqual(a('RG 01.01.0999/5'), ['01.01.0999/5'])
         d = self.R.denetle('RG 01.05.1927/588 M1 ve RG 09.07.2018/30473 M2')
         self.assertEqual([x['kopya'] for x in d], ['01.05.1927 tarihli ve 588 (Mükerrer) sayılı Resmî Gazete',
                                                   '09.07.2018 tarihli ve 30473 (2. Mükerrer) sayılı Resmî Gazete'])
+        # listede olmayan mükerrer: uyuşur kartı asıl sayıya gider, ama kopyalanacak atıf verilmez
+        d = self.R.denetle('RG 09.07.2018/30473 M9 ve RG 12.10.2004/25611 mükerrer ve RG 01.05.1927/588 (Mükerrer)')
+        self.assertEqual([(x['sonuc'], x['kopya']) for x in d], [('uyusur', None), ('uyusur', None),
+                                                                 ('uyusur', '01.05.1927 tarihli ve 588 (Mükerrer) sayılı Resmî Gazete')])
         d = self.R.denetle('RG 15.12.2099/99999')[0]
         self.assertEqual((d['sonuc'], d['kart']['satirlar'][0]), ('cozulemedi', 'Sayı 99999 henüz listede yok.'))
 

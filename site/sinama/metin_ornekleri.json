@@ -16,5 +16,6 @@
   {"metin": "RG 09.11.1982/17864", "atif": ["09.11.1982/17864"], "sinif": ["uyusmaz"], "icerir": ["Tek hane farklı"]},
   {"metin": "RG 01.05.1927/588 M1", "atif": ["01.05.1927/588 M1"], "sinif": ["uyusur"]},
   {"metin": "RG 01.01.0999/5", "atif": ["01.01.0999/5"], "sinif": ["uyusmaz"], "icerir": ["01.01.0999 listenin kapsamı dışında"]},
+  {"metin": "Karar, RG 09.11.1982/17863 sayısında yayımlanmıştır.", "atif": ["09.11.1982/17863"], "sinif": ["uyusur"]},
   {"metin": "RG 15.12.2099/99999", "atif": ["15.12.2099/99999"], "sinif": ["cozulemedi"]}
 ]

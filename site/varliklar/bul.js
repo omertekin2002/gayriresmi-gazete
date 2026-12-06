@@ -255,7 +255,7 @@
   // künye: «RG 09.11.1982/17863 M1», «Resmî Gazete Tarihi: 10.12.2003 Sayısı: 25312» → tarih, sayı, M<k>, mükerrer
   var A_KUNYE = new RegExp(A_RG + ' *[:,]? *(?:tarihi? *(?:ve *sayisi)? *:? *)?(' + A_TARIH + ') *(?:[,/;-] *)*(?:' + A_RG + ' *)?' +
     '(?:(?:sayisi|sayi|no) *\\.? *:? *)?(' + A_SAYI + ')(?: *-? *m *([1-9])\\b| *\\(? *(' + A_MUK + ') *\\)?)?' +
-    '(?! *(?:sayi|numara|nolu|no\\b|kanun|\\.? *(?:madde|fikra|bent)))', 'g');
+    '(?! *(?:sayili\\b|numara|nolu|no\\b|kanun|\\.? *(?:madde|fikra|bent)))', 'g');
   function tarihParcalari(t) {
     var m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/) || t.match(/^(\d{1,2}) *[.\/-] *(\d{1,2}) *[.\/-] *(\d{4})$/);
     if (m) return m[1].length === 4 ? [m[1], +m[2], +m[3]] : [m[3], +m[2], +m[1]];
@@ -294,8 +294,9 @@
       var c = cozumle(a.atif), kartlar = yanitlar(a.atif), k = kartlar[0], sonuc = k.sinif, kopya = null, h;
       if (c.tarih && c.n > V.son.sayi && gunBilgisi(c.tarih).tur === 'sonra') { sonuc = 'cozulemedi'; k = sonrakiKarti(c.n); }
       else if (sonuc !== 'uyusur' && sonuc !== 'uyusmaz') sonuc = 'cozulemedi';
-      if (sonuc === 'uyusur') {
-        h = +((k.href.match(/#m(\d+)$/) || [0, 0])[1]);
+      h = +((k.href && k.href.match(/#m(\d+)$/) || [0, 0])[1]);
+      // kopyalanacak atıf yalnızca istenen yayın bulunduysa (listede olmayan bir mükerrer asıl sayıyla değiştirilmez)
+      if (sonuc === 'uyusur' && !(c.k && (!h || (!c.kSirasiz && c.k !== h)))) {
         kopya = nokta(c.tarih) + ' tarihli ve ' + c.n + (h ? ' (' + mukAd(c.tarih, h) + ')' : '') + ' sayılı Resmî Gazete';
       }
       return { bas: a.bas, son: a.son, metin: a.metin, atif: a.atif, sonuc: sonuc, kart: k, kopya: kopya };
