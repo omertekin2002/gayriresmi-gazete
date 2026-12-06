@@ -33,11 +33,66 @@ Günlük güncelleme rutini: `scripts/guncelle.sh` (yeni sayılar → site denet
 2. ~~**Tam boyutlu deneme yayını**~~ **ölçüldü (06.12.2026):** gerçek site, 40.770 dosya (≈274 MB; yüklenen sıkıştırılmış
    paket ≈13 MB). Bütün çalışma 1 dk 21 sn: üretim + derleme kapıları ≈1 dk, `deploy-pages` adımı 13 sn. GitHub Pages'in
    10 dakikalık sınırının çok altında; isteğe bağlı `/tarih/` kısayolları (yayın günleri için) eklenebilir.
-3. Ölçüm uygun çıktı; özel alan adı kararından sonra adres şeması (`/sayi/{n}/`, `/sayi/{n}-m{k}/`, `/tarih/{yyyy-aa-gg}/`, `/yil/{yyyy}/`) dondurulur.
+3. ~~Adres şeması özel alan adı kararından sonra dondurulur~~ **donduruldu (06.12.2026):** aşağıdaki «Adres şeması»
+   bölümü; alan adı kararından bağımsızdır.
 4. Erişim en az üç Türk servis sağlayıcısında (Türk Telekom, Turkcell, Vodafone TR ya da TurkNet) denenir.
 5. Yayına hazırlık listesi: lisans var; başlık, og:title ve kopyalanan atıflarda «resmî değildir» var (derleme kapısı denetliyor);
    adres şeması donduruldu; deneme yayını ölçüldü; tazelik damgası ve 7 günlük uyarı çalışıyor; «bugün» yok (derleme kapısı);
    renk düzeltmeleri yapıldı; `/hakkinda/` var.
+
+## Adres şeması (donduruldu)
+
+Aşağıdaki yollar kalıcıdır: değiştirilmez, kaldırılmaz, başka bir anlama verilmez. Kökün önündeki kısım (proje yolu
+`/gayriresmi-gazete` ya da ileride bir özel alan adı) bu sözün dışındadır; yollar o kökün altında aynı kalır.
+
+| Yol | İçerik |
+|---|---|
+| `/sayi/{n}/` | `n` numaralı asıl sayı ve mükerrerleri (mükerrer çapası `#m{k}`) |
+| `/sayi/{n}-m{k}/` | `n` numaralı sayının `k`. mükerrerine kısayol |
+| `/tarih/{yyyy-aa-gg}/` | yayım olmayan gün ya da yalnız mükerrer çıkan gün |
+| `/yil/{yyyy}/` | yılın sayıları |
+| `/veri/v1/ozet.json`, `/veri/v1/manifest.json`, `/veri/v1/yil/{yyyy}.json` | veri uçları (aşağıda) |
+
+## Veri uçları (`/veri/v1/`)
+
+Liste, sitenin içinde durağan JSON dosyaları olarak da yayımlanır. Dosyaları `scripts/site_uret.py` (`veri_uclari()`) her
+tam derlemede listeden üretir; `--yil` önizlemesi üretmez. Günlük iş siteyi her gün yeniden yayımladığı için dosyalar
+listeyle birlikte güncellenir. Hepsi UTF-8 JSON'dur (Türkçe harfler kaçışsız yazılır) ve aynı veriden iki üretim bayt bayt
+aynıdır: dosyalarda yalnızca listenin kendi tarihleri vardır, üretim saati yoktur.
+
+**Sürüm sözü:** `v1` dosyalarına yalnızca isteğe bağlı yeni alanlar eklenebilir. Bir alanı silmek, adını, türünü ya da
+anlamını değiştirmek, bir yolu değiştirmek kırıcı değişikliktir ve `/veri/v2/`'ye gider. Okuyan program tanımadığı
+alanları yok saymalıdır.
+
+**`ozet.json`**
+
+| Alan | Tür | Anlamı |
+|---|---|---|
+| `surum` | tamsayı | şema sürümü (`1`) |
+| `olusturma` | dizgi (YYYY-AA-GG) | listenin oluşturulma tarihi (`data/dogrulama_raporu.json` → `olusturma_tarihi`) |
+| `veri_surumu` | dizgi | aynı tarih noktalı (YYYY.AA.GG); sayfalardaki «veri sürümü» |
+| `lisans` | nesne ya da `null` | `ad` (ör. «CC0 1.0») ve `url` (lisans metni); `site/ayarlar.json` → `lisans` |
+| `dipnot` | dizgi | «resmî değildir» notu; esas olan resmigazete.gov.tr'deki resmî metindir |
+| `kaynak` | dizgi | resmî sitenin adresi |
+| `sayim` | nesne | `toplam_yayin`, `asil_sayi`, `mukerrer` (tamsayılar; `scripts/olgular.py`'den) |
+| `ilk`, `son` | nesne | ilk ve son asıl sayı: `sayi` (tamsayı), `tarih` (YYYY-AA-GG) |
+| `tarih_araligi` | nesne | listedeki ilk ve son yayın günü: `ilk`, `son` |
+| `yillar` | dizi | yayını olan her yıl için `yil`, `yol` (`/veri/v1/`'e göreli), `kayit`, `asil_sayi`, `mukerrer` |
+
+**`yil/{yyyy}.json`:** `{"surum": 1, "yil": yyyy, "kayitlar": [...]}`. `kayitlar`, o yılın bütün yayınlarıdır, liste
+sırasıyla. Her kayıt `data/resmi_gazete_sayilari.json`'daki kaydın aynısıdır: `sira`, `tarih`, `sayi`, `mukerrer`
+(tamsayı; `0` asıl sayı), `yayin_adi`, `url`, `tarih_kaynagi` (README'deki tablodaki kısa kod), `not` (dizgi ya da `null`).
+Bir yayının kalıcı anahtarı `(sayi, mukerrer)` çiftidir; `sira` yeni satırlar eklendikçe kayabilir. Yıl dosyaları yıl
+sırasıyla birleştirilince `data/resmi_gazete_sayilari.json`'un kendisi çıkar. Yalnızca yayını olan yıllar için dosya vardır;
+hangi yılların olduğunu `ozet.json` → `yillar` söyler.
+
+**`manifest.json`:** `surum`, `olusturma`, `veri_surumu` ve `dosyalar`: `/veri/v1/` altındaki her dosya için (kendisi
+hariç) `yol` (göreli), `bayt`, `sha256` (onaltılık) ve `kayit` (dosyadaki liste kaydı sayısı; `ozet.json` için `0`).
+
+**Derleme kapısı:** `site_uret.py --denetle` tam derlemede şunları sınar: manifestteki her dosya var, boyutu ve SHA-256'sı
+tutuyor, manifestte olmayan dosya yok; yıl dosyalarının kayıt adetleri manifestle tutuyor ve toplamı liste toplamına eşit;
+yıl dosyaları birleşince `data/resmi_gazete_sayilari.json` kayıt kayıt çıkıyor; `ozet.json`'un sayımları, son sayısı ve yıl
+listesi `scripts/olgular.py` ile aynı, lisans ve «resmî değildir» notu var. Sınamaları: `tests/test_veri_uclari.py`.
 
 ## GitHub Pages iş akışı (`.github/workflows/site.yml`)
 
