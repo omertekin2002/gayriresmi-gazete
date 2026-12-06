@@ -249,9 +249,9 @@
   var A_SAYI = '\\b\\d{1,6}(?!\\d)';
   var A_MUK = "(?:\\d *\\.? *(?:'? *(?:inci|nci|uncu|ncu|nc|unci)\\b)? *)?mukerrer[a-z]*";
   var A_RG = "(?:\\bresmi *gazete[a-z]*(?:'[a-z]+)?|\\br *\\. *g\\b\\.?(?:'[a-z]+)?|\\brg\\b(?:'[a-z]+)?|\\bceride-?i? *resmiye[a-z]*(?:'[a-z]+)?)";
-  // düzyazı: «12/10/2004 tarihli ve 25611 sayılı [Mükerrer] Resmî Gazete'de» → tarih, sayı, mükerrer (üç yerden biri)
+  // düzyazı: «12/10/2004 tarihli ve 25611 sayılı [Mükerrer] Resmî Gazete'de» ya da «… Resmî Gazete - [2.] Mükerrer» → tarih, sayı, mükerrer
   var A_DUZ = new RegExp('(' + A_TARIH + ') *tarih(?:li|i)?\\b *,? *(?:ve +)?(' + A_SAYI + ')(?: *\\(? *(' + A_MUK + ') *\\)?)? *sayili\\b *' +
-    '(?:\\(? *(' + A_MUK + ') *\\)? *)?' + A_RG + '(?: *\\( *(' + A_MUK + ') *\\))?', 'g');
+    '(?:\\(? *(' + A_MUK + ') *\\)? *)?' + A_RG + '(?: *\\( *(' + A_MUK + ') *\\)| *[-–—] *(' + A_MUK + '))?', 'g');
   // künye: «RG 09.11.1982/17863 M1», «Resmî Gazete Tarihi: 10.12.2003 Sayısı: 25312» → tarih, sayı, M<k>, mükerrer
   var A_KUNYE = new RegExp(A_RG + ' *[:,]? *(?:tarihi? *(?:ve *sayisi)? *:? *)?(' + A_TARIH + ') *(?:[,/;-] *)*(?:' + A_RG + ' *)?' +
     '(?:(?:sayisi|sayi|no) *\\.? *:? *)?(' + A_SAYI + ')(?: *-? *m *([1-9])\\b| *\\(? *(' + A_MUK + ') *\\)?)?' +
@@ -266,7 +266,7 @@
     var s = String(metin), f = '', ix = [], i, j, m, out = [];
     for (i = 0; i < s.length; i++) { var k = harfKatla(s.charAt(i)); for (j = 0; j < k.length; j++) { f += k.charAt(j); ix.push(i); } }
     var bul = [];
-    [[A_DUZ, 1, 2, [3, 4, 5], 0], [A_KUNYE, 1, 2, [4], 3]].forEach(function (d) {
+    [[A_DUZ, 1, 2, [3, 4, 5, 6], 0], [A_KUNYE, 1, 2, [4], 3]].forEach(function (d) {
       d[0].lastIndex = 0;
       while ((m = d[0].exec(f))) {
         var muk = '', mk;
@@ -288,15 +288,16 @@
     });
     return out;
   }
-  // her atıf için ilk yanıt kartı ve sonuç: uyusur, uyusmaz ya da cozulemedi (tarih de sayı da listenin sonrasında)
+  // her atıf için ilk yanıt kartı ve sonuç: uyusur, uyusmaz ya da cozulemedi (tarih de sayı da listenin sonrasında, ya da istenen mükerrer yok)
   function denetle(metin) {
     return ayikla(metin).map(function (a) {
       var c = cozumle(a.atif), kartlar = yanitlar(a.atif), k = kartlar[0], sonuc = k.sinif, kopya = null, h;
       if (c.tarih && c.n > V.son.sayi && gunBilgisi(c.tarih).tur === 'sonra') { sonuc = 'cozulemedi'; k = sonrakiKarti(c.n); }
       else if (sonuc !== 'uyusur' && sonuc !== 'uyusmaz') sonuc = 'cozulemedi';
       h = +((k.href && k.href.match(/#m(\d+)$/) || [0, 0])[1]);
-      // kopyalanacak atıf yalnızca istenen yayın bulunduysa (listede olmayan bir mükerrer asıl sayıyla değiştirilmez)
-      if (sonuc === 'uyusur' && !(c.k && (!h || (!c.kSirasiz && c.k !== h)))) {
+      // istenen mükerrer listede yoksa (kart asıl sayıya dönmüşse) atıf çözülemedi sayılır, nötr sayı kartı gösterilir ve kopya verilmez
+      if (sonuc === 'uyusur' && c.k && (!h || (!c.kSirasiz && c.k !== h))) { sonuc = 'cozulemedi'; k = sayiKarti(c.n, c.k); }
+      if (sonuc === 'uyusur') {
         kopya = nokta(c.tarih) + ' tarihli ve ' + c.n + (h ? ' (' + mukAd(c.tarih, h) + ')' : '') + ' sayılı Resmî Gazete';
       }
       return { bas: a.bas, son: a.son, metin: a.metin, atif: a.atif, sonuc: sonuc, kart: k, kopya: kopya };
