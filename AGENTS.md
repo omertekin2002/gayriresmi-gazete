@@ -74,6 +74,7 @@ python3 scripts/olgular.py son                   # listedeki son asıl sayı ve 
 python3 scripts/site_uret.py --denetle           # bütün site + derleme kapıları (çıkış kodu 1 = bir kapı geçmedi)
 python3 scripts/site_uret.py --yil 1982          # tek yıllık hızlı önizleme
 python3 scripts/atif_dogrula.py                  # atıf karşılaştırmasını kanıtlardan yeniden hesaplar, hiçbir şey yazmaz
+python3 scripts/atif.py "RG 09.11.1982/17863"    # bir atfı arama kutusuyla aynı biçimde çözer (--json); hiçbir şey yazmaz
 python3 -B -m unittest discover -s tests -v      # sınamalar (ağa çıkmaz, depoya yazmaz; CI: .github/workflows/sinama.yml)
 scripts/guncelle.sh                              # elle günlük rutin: yeni sayılar → site denetimi → commit → onaylı push
 ```
@@ -81,7 +82,9 @@ scripts/guncelle.sh                              # elle günlük rutin: yeni say
 `site_uret.py --denetle` bütün siteyi üretir (yaklaşık 40.000 dosya, 270 MB, bir dakika kadar); ağır bir iştir, aynı anda
 başka ağır bir işle çalıştırmayın. JavaScript sınamaları `node` ister; `node` yoksa atlanır ve rapor bunu söyler.
 Arama kutusunun örnekleri (`site/sinama/`) siteyi üretmeden `tests/test_bul.py` ile de çalışır; `node` yoksa bu sınama
-yerelde atlanır, CI'da hata verir.
+yerelde atlanır, CI'da hata verir. `scripts/atif.py` arama kutusunun (`site/varliklar/bul.js`) Python karşılığıdır:
+`tests/test_atif.py` aynı örneklerle ikisinin birebir aynı yanıtı verdiğini sınar (aynı `node` kuralı). `bul.js`'te yapılan
+her davranış değişikliği `atif.py`'ye de aynı biçimde yapılır.
 
 ## Günlük otomatik güncelleme
 
