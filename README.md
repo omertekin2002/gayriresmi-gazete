@@ -46,6 +46,19 @@ T.C. Resmî Gazete'nin yayımlanmış **bütün sayılarının** kronolojik list
 `yayin_adi` sayı numarası aralığına göre atanır. Resmî çevriyazılarda 27, 28, 32–39 ve 46 numaralı sayıların (27 Eylül –
 6 Aralık 1923) künyesinde hâlâ «Ceride-i Resmiy(y)e» yazar.
 
+### Sitedeki JSON uçları
+
+Liste, sitede küçük parçalar hâlinde de yayımlanır ve her güncellemede yeniden üretilir (adresler kalıcıdır):
+
+| Adres | İçerik |
+|---|---|
+| [`/veri/v1/ozet.json`](https://omertekin2002.github.io/gayriresmi-gazete/veri/v1/ozet.json) | Sayımlar, ilk ve son sayı, tarih aralığı, lisans, «resmî değildir» notu ve yıl dosyalarının listesi |
+| `/veri/v1/yil/{yyyy}.json` | O yılın bütün yayınları; kayıtlar `data/resmi_gazete_sayilari.json` ile aynı biçimde |
+| [`/veri/v1/manifest.json`](https://omertekin2002.github.io/gayriresmi-gazete/veri/v1/manifest.json) | Her dosyanın yolu, boyutu, SHA-256'sı ve kayıt sayısı |
+
+`v1` dosyalarına yalnızca isteğe bağlı yeni alanlar eklenir; kırıcı değişiklikler `/veri/v2/`'ye gider. Alanların
+açıklaması: [`site/YAYIN.md`](site/YAYIN.md) «Veri uçları».
+
 ## Yöntem
 
 Tüm sayılar **resmigazete.gov.tr** üzerinden tek tek tarandı. İlk derleme (Ekim–Kasım 2026) bulutta yapıldı: site Türkiye
