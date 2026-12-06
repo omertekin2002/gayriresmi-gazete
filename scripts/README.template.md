@@ -65,6 +65,8 @@ Sitenin arama kutusunun yanıtları tarayıcı olmadan da alınabilir: depo klon
 `python3 scripts/atif.py "RG 09.11.1982/17863"` atıftaki tarih ile sayının uyuşup uyuşmadığını ve sayının bağlantısını
 yazar; `--json` aynı yanıtları yapılandırılmış olarak verir. Betik yalnızca Python standart kütüphanesini ve `data/`
 dosyalarını kullanır, ağa çıkmaz. Yanıtları sitedekiyle aynıdır; `tests/test_atif.py` ikisini ortak örneklerle karşılaştırır.
+`python3 scripts/atif.py --metin karar.txt` (ya da standart girdi için `--metin -`) bir metindeki bütün Resmî Gazete
+atıflarını sırayla bulur ve her birini denetler; sitedeki «Metindeki atıfları denetle» (`/denetle/`) sayfasının karşılığıdır.
 
 ## Yöntem
 
@@ -277,7 +279,7 @@ büyük dosyanın da hepsinin künyesi dosya adındaki sayıyı taşıyor (15873
 | `guncelle.sh` | Bakımcının tek komutluk günlük rutini: `yerel_tamamla.py yeni`, site denetimi, commit (`data/`, `kanit/`, README), push. `--otomatik` ile gözetimsiz çalışır: önce `git pull`, sorusuz push, durursa uyarı (`yerel/guncelle.log`) |
 | `zamanla.sh` | `guncelle.sh --otomatik`'i sürekli açık bir Linux (Ubuntu) bilgisayarda her gün çalışacak biçimde systemd kullanıcı zamanlayıcısı olarak kurar (`kur`, `durum`, `simdi`, `kaldir`) |
 | `site_uret.py`, `olgular.py` | Durağan siteyi (`_site/`) üretir ve derleme kapılarını çalıştırır; `olgular.py` site ve README rakamlarının tek kaynağıdır. Yayın: `.github/workflows/site.yml`, ayrıntı `site/YAYIN.md` |
-| `atif.py` | Bir Resmî Gazete atfını (tarih, sayı, mükerrer) listeye göre çözer; sitenin arama kutusuyla (`site/varliklar/bul.js`) aynı yanıtları verir. Hiçbir dosyaya yazmaz |
+| `atif.py` | Bir Resmî Gazete atfını (tarih, sayı, mükerrer) listeye göre çözer; sitenin arama kutusuyla (`site/varliklar/bul.js`) aynı yanıtları verir. `--metin` bir metindeki bütün atıfları denetler (`/denetle/` sayfası gibi). Hiçbir dosyaya yazmaz |
 | `render_readme.py`, `build_artifact.py` | Bu README'yi ve tek sayfalık HTML görünümünü üretir |
 
 Listeyi güncel tutmak için siteye erişebilen (Türkiye'deki) bir bilgisayarda `scripts/guncelle.sh` çalıştırmak yeterlidir:

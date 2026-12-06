@@ -515,6 +515,22 @@ class Site:
         self.sayfa('/ara/', 'Ara' + UNLEM, 'Sayı, tarih ya da atıfla Resmî Gazete araması. Resmî değildir.', govde, 'diger',
                    noindex=True, kanonik=False, betikler=self.veri_betigi(), govde_sinifi='ana')
 
+    def denetle_bicimleri(self):
+        """/denetle/ sayfasında, metinde atıf bulunamazsa gösterilen tanınan biçimler (listeden gerçek bir sayıyla)."""
+        v = self.v
+        a = v.asil[-2]
+        t, n = O.tarih_nokta(a.tarih), a.sayi
+        return [f'{t} tarihli ve {n} sayılı Resmî Gazete', f'RG {t}/{n}', f'R.G. {t} - {n}', f'Resmî Gazete Tarihi: {t} Sayısı: {n}',
+                f'RG {t}/{n} M1', f'{t} tarihli ve {n} sayılı Mükerrer Resmî Gazete']
+
+    def denetle_sayfasi(self):
+        govde = self.sablon_govde('denetle.html', dipnot=h(DIPNOT),
+                                  bicimler=''.join(f'<li><code>{h(x)}</code></li>' for x in self.denetle_bicimleri()))
+        self.sayfa('/denetle/', 'Metindeki atıfları denetle' + UNLEM,
+                   "Bir metindeki bütün Resmî Gazete atıflarının tarihini ve sayısını listeyle karşılaştırır; metin tarayıcıdan çıkmaz. "
+                   "Resmî değildir.", govde, 'diger', harita='genel', govde_sinifi='ana',
+                   betikler=self.veri_betigi() + f'<script src="{self.u("/assets/kopyala.js")}" defer></script>\n')
+
     def bulunamadi_sayfasi(self):
         govde = self.sablon_govde('404.html')
         self.sayfa('/404/', 'Sayfa bulunamadı' + UNLEM, 'Bu adreste bir sayfa yok. Resmî değildir.', govde, 'diger',
@@ -613,6 +629,7 @@ class Site:
         self.varliklar()
         self.ana_sayfa()
         self.ara_sayfasi()
+        self.denetle_sayfasi()
         self.bulunamadi_sayfasi()
         self.son_sayfasi()
         self.hakkinda_sayfasi()
@@ -874,17 +891,21 @@ def js_sinamalari(site, vek):
         return [('ayrıştırıcı örnekleri ve katlama (JavaScript): node bulunamadı, ATLANDI', True, '')]
     with open(os.path.join(SINAMA, 'bul_ornekleri.json'), encoding='utf-8') as f:
         ornek = json.load(f)
+    with open(os.path.join(SINAMA, 'metin_ornekleri.json'), encoding='utf-8') as f:
+        metinler = json.load(f)
     with tempfile.TemporaryDirectory() as td:
         vy = os.path.join(td, 'veri.json')
         with open(vy, 'w', encoding='utf-8') as f:
             json.dump(site.rg_veri(), f, ensure_ascii=False)
         oy = os.path.join(td, 'ornek.json')
         with open(oy, 'w', encoding='utf-8') as f:
-            json.dump({'ornek': [o['q'] for o in ornek], 'katla': [a for a, _ in vek]}, f, ensure_ascii=False)
+            json.dump({'ornek': [o['q'] for o in ornek], 'katla': [a for a, _ in vek], 'metin': [o['metin'] for o in metinler]}, f,
+                      ensure_ascii=False)
         betik = ("const fs=require('fs');const kur=require(process.argv[1]);const V=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));"
                  "const O=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));const R=kur(V);"
                  "const out=O.ornek.map(q=>{const k=R.yanitlar(q);return {n:k.length,href:k.length?k[0].href:null,html:k.map(x=>x.html).join('')};});"
-                 "process.stdout.write(JSON.stringify({out:out,katla:O.katla.map(R.katla)}));")
+                 "const den=O.metin.map(m=>R.denetle(m).map(d=>({atif:d.atif,sonuc:d.sonuc,html:d.kart.html})));"
+                 "process.stdout.write(JSON.stringify({out:out,katla:O.katla.map(R.katla),denetle:den}));")
         r = subprocess.run([node, '-e', betik, os.path.join(VARLIK, 'bul.js'), vy, oy], capture_output=True, text=True)
     if r.returncode:
         return [('ayrıştırıcı örnekleri (JavaScript) çalıştı', False, r.stderr[-400:])]
@@ -905,8 +926,19 @@ def js_sinamalari(site, vek):
                 kotu.append((q, 'içermiyor', parca))
         if 'sinif' in bek and f'yanit {bek["sinif"]}' not in s['html']:
             kotu.append((q, 'sınıf', bek['sinif']))
+    kotu_m = []
+    for o, ds in zip(metinler, js['denetle']):
+        atiflar, siniflar, h_ = [d['atif'] for d in ds], [d['sonuc'] for d in ds], ''.join(d['html'] for d in ds)
+        if atiflar != o['atif']:
+            kotu_m.append((o['metin'][:40], 'atıflar', atiflar, o['atif']))
+        elif 'sinif' in o and siniflar != o['sinif']:
+            kotu_m.append((o['metin'][:40], 'sınıf', siniflar, o['sinif']))
+        kotu_m += [(o['metin'][:40], 'içermiyor', p) for p in o.get('icerir', []) if p not in h_]
+        if 'undefined' in h_:
+            kotu_m.append((o['metin'][:40], 'undefined'))
     return [('katlama vektörleri (JavaScript)', not kotu_k, str(kotu_k[:3])),
-            (f'ayrıştırıcı örnekleri (JavaScript, {len(ornek)} örnek)', not kotu, str(kotu[:4]))]
+            (f'ayrıştırıcı örnekleri (JavaScript, {len(ornek)} örnek)', not kotu, str(kotu[:4])),
+            (f'metin örnekleri (JavaScript, {len(metinler)} metin, {sum(len(o["atif"]) for o in metinler)} atıf)', not kotu_m, str(kotu_m[:4]))]
 
 
 ATTR = re.compile(r'(?:href|src)="([^"]*)"')

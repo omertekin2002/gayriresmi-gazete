@@ -1,0 +1,18 @@
+<section class="giris">
+  <h1>Metindeki atıfları denetle</h1>
+  <p class="ikincil">Bir karar, yönetmelik ya da tez bölümü yapıştırın: metindeki her Resmî Gazete atfının tarihi ile sayısı listeyle karşılaştırılır.</p>
+  <form id="denetle" class="bul-form denetle-form" autocomplete="off">
+    <label for="metin">Metin</label>
+    <textarea id="metin" rows="10" spellcheck="false" aria-describedby="gizlilik" aria-controls="denetim"></textarea>
+    <p class="kucuk" id="gizlilik">Metin tarayıcınızdan çıkmaz: hiçbir yere gönderilmez, sayfa adresine ya da tarayıcı belleğine yazılmaz.</p>
+    <div class="dugmeler"><button type="submit">Denetle</button></div>
+  </form>
+  <div id="denetim" class="denetim" role="region" aria-label="Denetim sonuçları" aria-live="polite" data-dipnot="$dipnot"></div>
+  <div id="bicimler" class="bilgi" hidden>
+    <p>Tanınan biçimler: tarih ile sayı bir Resmî Gazete ibaresine («Resmî Gazete», «RG», «R.G.», «Ceride-i Resmiye») bağlı olmalı.</p>
+    <ul>$bicimler</ul>
+    <p>Kanun ve karar atıfları («… tarihli ve … sayılı Kanun») Resmî Gazete atfı sayılmaz; bu sayfa onları denetlemez.</p>
+  </div>
+  <noscript><p class="bilgi">Denetim için JavaScript gerekiyor. Tek bir atfı <a href="$onek/ara/">Ara</a> sayfasından da arayabilirsiniz.</p></noscript>
+  <p class="kucuk">Yalnızca Resmî Gazete sayılarının tarihi ve numarası denetlenir; atıf yapılan metnin içeriği denetlenmez. Tek bir atıf için: <a href="$onek/ara/">Ara</a>.</p>
+</section>

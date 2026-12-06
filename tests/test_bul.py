@@ -1,6 +1,6 @@
 """bul.js: sitenin arama kutusu ve akıllı 404'ünün çözümleyicisi.
 
-site/sinama/bul_ornekleri.json örnekleri ve site/sinama/katlama.json vektörleri `node` ile, gerçek listenin çözümleyici
+site/sinama/bul_ornekleri.json ve site/sinama/metin_ornekleri.json örnekleri ile site/sinama/katlama.json vektörleri `node` ile, gerçek listenin çözümleyici
 verisiyle (Site.rg_veri()) çalıştırılır; bütün site üretilmez. Karşılaştırmayı derleme kapısıyla aynı kod yapar
 (site_uret.js_sinamalari). `node` yoksa sınama yerelde atlanır, CI'da (CI ortam değişkeni varsa) hata verir.
 Depoya hiçbir şey yazılmaz: geçici dosyalar geçici bir dizinde kalır."""
@@ -28,7 +28,7 @@ class Bul(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='gg-bul-') as cikti:
             site = S.Site(self.veri, self.ayar, cikti, kok_url)
             sonuc = S.js_sinamalari(site, self.vek)
-        self.assertEqual(len(sonuc), 2, sonuc)
+        self.assertEqual(len(sonuc), 3, sonuc)   # katlama, arama örnekleri, metin örnekleri (/denetle/)
         for ad, ok, ayrinti in sonuc:
             with self.subTest(ad=ad):
                 self.assertNotIn('ATLANDI', ad)
