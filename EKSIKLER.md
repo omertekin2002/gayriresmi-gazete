@@ -485,9 +485,10 @@ biçimde aşılamaz: dosya adının söylediği şey değilse kalem elle incelen
 
 Yazmadan önce listenin bütünlüğü denetlenir: her tarih geçerli bir YYYY-AA-GG tarihi olmalı, numaralar kesintisiz olmalı,
 tarih geriye gitmemeli, art arda iki asıl sayı aynı tarihi taşımamalı, her mükerrerin asıl sayısı bulunmalı ve tarihi asıl
-sayısının tarihi ile bir sonraki asıl sayının tarihi arasında olmalı, aynı sayı ve mükerrer sırası iki kez geçmemeli,
-`tarih_kaynagi` betiğin `ETIKET` sözlüğündeki 12 etiketten biri olmalı. Denetim başarısız olursa hiçbir dosya (kanıt
-dosyası dahil) yazılmaz.
+sayısının tarihinden bir sonraki asıl sayının tarihinden önceki güne kadar olan aralıkta olmalı (bir sonraki asıl sayının
+gününe düşen bir mükerreri sitenin arama kutusu gösteremez; böyle bir yayın bugüne dek görülmedi), aynı sayı ve mükerrer
+sırası iki kez geçmemeli, `tarih_kaynagi` betiğin `ETIKET` sözlüğündeki 12 etiketten biri olmalı. Denetim başarısız olursa
+hiçbir dosya (kanıt dosyası dahil) yazılmaz.
 
 ### 4.3 Kasım 2026'da araçta düzeltilenler
 

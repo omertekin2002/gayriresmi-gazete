@@ -427,6 +427,29 @@ class Veri:
                 istisna[g] = [[y.sayi, y.muk] for y in ys]
         return {'bas': self.ilk_tarih, 'd': ''.join(dizge), 'x': istisna}
 
+    def cozumleyici_sinamasi(self):
+        """cozumleyici() dizgesini geri çözüp listeyle karşılaştırır: (birebir_tutuyor_mu, tutmayan_günler).
+        scripts/yerel_tamamla.py dogrula() bu eşlemenin gösteremeyeceği satırları (ör. bir sonraki asıl sayının gününe düşen
+        mükerrer) liste yazılmadan önce reddeder; tests/test_dogrula.py ikisinin tutarlılığını sınar."""
+        c = self.cozumleyici()
+        hata, n, d = [], 0, gun(c['bas'])
+        for ch in c['d']:
+            iso = d.isoformat()
+            ys = self.gunler.get(iso, [])
+            if ch == '0':
+                if ys:
+                    hata.append(iso)
+            elif ch == 'x':
+                if [[y.sayi, y.muk] for y in ys] != c['x'].get(iso):
+                    hata.append(iso)
+            else:
+                n += 1
+                asil = [y for y in ys if y.muk == 0]
+                if len(asil) != 1 or asil[0].sayi != n or 1 + sum(1 for y in ys if y.muk) != int(ch):
+                    hata.append(iso)
+            d += datetime.timedelta(days=1)
+        return not hata and n == len(self.asil), hata
+
     # --------------------------------------------------------------- denetimler
     def denetimler(self):
         """Veri tarafındaki derleme kapıları: [(ad, geçti_mi, ayrıntı)]."""
@@ -451,24 +474,8 @@ class Veri:
                       if not all(k.get(a) for a in ('kod', 'etiket', 'kisa', 'cumle', 'en', 'sira'))]
         out.append(('sözlük girdileri eksiksiz', not eksik_alan, str(eksik_alan)))
         # çözümleyici: dizge geri çözülünce listeyle aynı eşlemeyi vermeli
-        c = self.cozumleyici()
-        hata, n, d = [], 0, gun(c['bas'])
-        for ch in c['d']:
-            iso = d.isoformat()
-            ys = self.gunler.get(iso, [])
-            if ch == '0':
-                if ys:
-                    hata.append(iso)
-            elif ch == 'x':
-                if [[y.sayi, y.muk] for y in ys] != c['x'].get(iso):
-                    hata.append(iso)
-            else:
-                n += 1
-                asil = [y for y in ys if y.muk == 0]
-                if len(asil) != 1 or asil[0].sayi != n or 1 + sum(1 for y in ys if y.muk) != int(ch):
-                    hata.append(iso)
-            d += datetime.timedelta(days=1)
-        out.append(('çözümleyici dizgesi listeyi birebir veriyor', not hata and n == len(self.asil), str(hata[:5])))
+        ok, hata = self.cozumleyici_sinamasi()
+        out.append(('çözümleyici dizgesi listeyi birebir veriyor', ok, str(hata[:5])))
         # yıllık özet dosyası ile hesaplanan özet aynı mı
         with open(os.path.join(self.repo, 'data', 'yillik_ozet.csv'), encoding='utf-8', newline='') as f:
             yo = {int(r['yil']): r for r in csv.DictReader(f)}
