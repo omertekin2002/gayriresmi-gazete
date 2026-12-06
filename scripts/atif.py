@@ -83,9 +83,11 @@ def hafta_gunu(iso):
     return _tarih(iso).weekday()
 
 
+# Biçimler bul.js'tekiyle aynı; yalnız 0100–0999 yıllarında bul.js dizgeyi sabit konumlardan kestiği için bozuk metin
+# üretir («Sayı undefined»), burada tarih parçalarından yazılır.
 def uzun(iso):
     y, m, d = _parca(iso)
-    return f'{d} {O.AY[m - 1]} {iso[:4]}'
+    return f'{d} {O.AY[m - 1]} {y}'
 
 
 def gunlu(iso):
@@ -93,7 +95,8 @@ def gunlu(iso):
 
 
 def nokta(iso):
-    return f'{iso[8:10]}.{iso[5:7]}.{iso[:4]}'
+    y, m, d = _parca(iso)
+    return f'{d:02d}.{m:02d}.{y}'
 
 
 def hane(a, b):
@@ -158,6 +161,7 @@ class Cozumleyici:
         return (self.bas + datetime.timedelta(days=j)).isoformat()
 
     def gun_bilgisi(self, iso):
+        # bul.js 0100–0999 yıllarında (utc() dizgeyi sabit konumlardan keser) rastgele bir gün döndürür; burada «once».
         j = (_tarih(iso) - self.bas).days
         if j < 0:
             return {'tur': 'once'}
@@ -303,7 +307,7 @@ class Cozumleyici:
         if s and s.get('gun') is not None and s['gun'] != hafta_gunu(t):
             ek.append(f"Yazdığınız gün adı ({O.GUN[s['gun']]}) bu tarihle uyuşmuyor.")
         if s and s.get('rumi'):
-            ek.append(f"Rumi {s['rumi']} yılı miladi {t[:4]} olarak okundu.")
+            ek.append(f"Rumi {s['rumi']} yılı miladi {_parca(t)[0]} olarak okundu.")
         if b['tur'] == 'once':
             return _kart('tarih', '', [gunlu(t), V['kurulus']] + ek, [['Sayı 1', self.sayi_url(1)]], ek, tarih=t)
         if b['tur'] == 'sonra':

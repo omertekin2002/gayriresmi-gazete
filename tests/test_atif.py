@@ -110,6 +110,9 @@ class Beklentiler(Ortak):
         self.assertEqual(self.R.yanitlar('28 Şubat 1337')[0]['notlar'], ['Rumi 1337 yılı miladi 1921 olarak okundu.'])
         self.assertEqual(self.R.yanitlar('kanun 5237')[-1]['href'], 'https://www.mevzuat.gov.tr/')
         self.assertEqual(self.R.yanitlar('   '), [])
+        # 0100–0999 yılları: bul.js burada bozuk metin üretir (JavaScript karşılaştırmasına girmez); Python listeden önce der
+        y = self.R.yanitlar('01.01.0999')[0]
+        self.assertEqual((y['satirlar'][0], y['href']), ('1 Ocak 999 Salı', '/sayi/1/'))
 
     def test_cozumle(self):
         self.assertEqual(self.R.cozumle('RG 09.11.1982/17863 Salı'),
