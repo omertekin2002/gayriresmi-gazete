@@ -26,7 +26,7 @@ T.C. Resmî Gazete'nin 1921'den bugüne yayımlanmış bütün sayılarının re
 | `EKSIKLER.md` §5 | Elle yapılan bakım için adım adım hazır istem; elle bakımda ona uyun |
 | `scripts/yerel_tamamla.py` belge dizesi | Bütün alt komutlar ve `yerel/gorsel.json` biçimi |
 | `scripts/guncelle.sh`, `scripts/zamanla.sh` başlık yorumları | Günlük rutin ve zamanlayıcı |
-| `site/YAYIN.md` | Site üretimi, yayın iş akışı, site kararları |
+| `site/YAYIN.md` | Site üretimi, yayın iş akışı, site kararları, dondurulan adres şeması, veri uçlarının (`/veri/v1/`) şeması |
 | `kanit/README.md` | Her kanıt dosyasının içeriği |
 
 ## Dizinler
