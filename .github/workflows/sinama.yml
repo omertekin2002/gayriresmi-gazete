@@ -30,10 +30,11 @@ jobs:
       - name: Sınamaları çalıştır
         run: python3 -B -m unittest discover -s tests -v
 
+      # --ignored: git'e girmeyen yollara (yerel/, *.tmp, __pycache__/) yazılan dosyalar da sayılır
       - name: Çalışma ağacı temiz mi?
         run: |
-          if [ -n "$(git status --porcelain)" ]; then
-            git status --porcelain
+          if [ -n "$(git status --porcelain --ignored)" ]; then
+            git status --porcelain --ignored
             echo "::error::Sınamalar depoda bir dosya yazdı ya da değiştirdi."
             exit 1
           fi

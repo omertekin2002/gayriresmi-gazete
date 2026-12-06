@@ -1,31 +1,25 @@
 """Sınamaların ortak yardımcıları: ağ kilidi, sahte günlük sayfalar ve deponun geçici kopyası.
 
-Bu modül içeri alındığında ağ kilitlenir: `urllib.request.urlopen` ya da bir soket bağlantısı denenirse `AgaCikildi`
-yükselir. `AgaCikildi` bir `Exception` değil `BaseException` alt sınıfıdır; böylece `yerel_tamamla.istek()` içindeki
-`except Exception` onu yutup yeniden denemeye geçemez, sınama hata verir.
+Bu modül içeri alındığında ağ kilitlenir (bkz. ag_kilidi.py); bütün sınama modülleri onu içeri alır.
 """
-import contextlib, csv, datetime, hashlib, io, os, re, shutil, socket, sys, tempfile, urllib.request
+import contextlib, csv, datetime, hashlib, io, os, re, shutil, sys, tempfile
 from unittest import mock
 
-DEPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SINAMALAR = os.path.dirname(os.path.abspath(__file__))
+DEPO = os.path.dirname(SINAMALAR)
 BETIKLER = os.path.join(DEPO, 'scripts')
 if BETIKLER not in sys.path:
     sys.path.insert(0, BETIKLER)
 
+from ag_kilidi import AgaCikildi, kur  # noqa: E402
+
+kur()
+
 import yerel_tamamla as yt  # noqa: E402
 
-
-class AgaCikildi(BaseException):
-    """Sınamalar ağa çıkmaz; beklenmedik bir bağlantı denemesi bunu yükseltir."""
-
-
-def _ag_yasak(*a, **kw):
-    raise AgaCikildi(f'sınama ağa çıkmaya çalıştı: {a[:1]!r}')
-
-
-urllib.request.urlopen = _ag_yasak
-socket.socket.connect = _ag_yasak
-socket.create_connection = _ag_yasak
+# Alt süreçlerde de ağ kilidi: tests/alt_surec/sitecustomize.py, tests/ag_kilidi.py'yi içeri alıp kurar
+ALT_SUREC_PYTHONPATH = os.pathsep.join([os.path.join(SINAMALAR, 'alt_surec'), SINAMALAR]
+                                       + ([os.environ['PYTHONPATH']] if os.environ.get('PYTHONPATH') else []))
 
 AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık']
 
@@ -66,6 +60,7 @@ def gecici_depo():
         for ad, deger in list(vars(yt).items()):
             if isinstance(deger, str) and (deger == DEPO or deger.startswith(DEPO + os.sep)):
                 yamalar.append(mock.patch.object(yt, ad, kok + deger[len(DEPO):]))
+        yamalar.append(mock.patch.dict(os.environ, {'PYTHONPATH': ALT_SUREC_PYTHONPATH, 'PYTHONDONTWRITEBYTECODE': '1'}))
         with contextlib.ExitStack() as yigin:
             for y in yamalar:
                 yigin.enter_context(y)
@@ -88,7 +83,7 @@ def agac_ozeti(kok):
 class SahteSite:
     """yerel_tamamla.istek() yerine geçer. Listedeki günlerin (ve mükerrerlerinin) sayfalarını listedeki tarih ve numarayla
     üretir; `ozel` sözlüğündeki adresler (adres → (durum, gövde)) önce gelir; başka her günlük sayfa 404 döner.
-    Günlük sayfa düzenine uymayan bir adres sınamayı düşürür."""
+    Günlük sayfa düzenine uymayan bir adres (yıl / ay dizini dosya adıyla tutmayan da) sınamayı düşürür."""
     DESEN = re.compile(re.escape(yt.BASE) + r'eskiler/(\d{4})/(\d{2})/(\d{4})(\d{2})(\d{2})(?:M(\d+))?\.htm')
 
     def __init__(self, liste_yolu):
@@ -103,7 +98,7 @@ class SahteSite:
         if url in self.ozel:
             return self.ozel[url]
         m = self.DESEN.fullmatch(url)
-        if not m:
+        if not m or (m.group(1), m.group(2)) != (m.group(3), m.group(4)):
             raise AssertionError(f'beklenmeyen adres: {url}')
         d = datetime.date(int(m.group(3)), int(m.group(4)), int(m.group(5)))
         k = int(m.group(6) or 0)
@@ -111,6 +106,12 @@ class SahteSite:
         if sayi is None:
             return 404, b''
         return 200, sayfa_a(d, sayi, k)
+
+
+def gunluk_adres(d, k=0):
+    """Resmî sitedeki günlük sayfa adresi; yt.gunluk_url()'den bağımsız yazılmıştır (sınama onu da denetlesin)."""
+    return (f'https://www.resmigazete.gov.tr/eskiler/{d.year:04d}/{d.month:02d}/{d.year:04d}{d.month:02d}{d.day:02d}'
+            + (f'M{k}' if k else '') + '.htm')
 
 
 def sessiz():

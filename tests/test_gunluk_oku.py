@@ -1,7 +1,7 @@
 """gunluk_oku() ve gunluk_oku_beklenen(): resmî günlük sayfaların künyesini okuyan ayrıştırıcı."""
-import datetime, gzip, json, os, unittest
+import datetime, gzip, json, os, re, subprocess, sys, unittest
 
-from ortak import DEPO, AgaCikildi, html_sayfa, sayfa_a, sayfa_yayimsiz, yt
+from ortak import ALT_SUREC_PYTHONPATH, DEPO, AgaCikildi, html_sayfa, sayfa_a, sayfa_yayimsiz, yt
 
 
 def oku(govde, **kw):
@@ -119,7 +119,13 @@ class BolunmusEtiket(unittest.TestCase):
 
 
 class KanittakiOkumalar(unittest.TestCase):
-    """kanit/yerel_gunluk.jsonl.gz'deki her kaydın saklanan künye metni yeniden okunduğunda aynı sonucu vermeli."""
+    """kanit/yerel_gunluk.jsonl.gz'deki her kaydın saklanan künye metni yeniden okunduğunda aynı sonucu vermeli.
+
+    Saklanan `kunye` sayfanın tamamı değil, bir kesittir: künyenin başından sayı numarasından sonraki 40 karaktere kadar.
+    Ayrıştırıcı ise «Mükerrer» ibaresini numaradan sonraki 60 karakterde arar. Bu yüzden mükerrer sırası yalnızca ibare
+    kesitte varsa karşılaştırılır; künyesi tanınan iki biçimle başlamayan kayıtlar (yedek okuma yoluyla, `sayi :` çevresinden
+    alınmış kesitler) yeniden okunmaz."""
+    KUNYE_BASI = re.compile(r'\d{1,2} [a-z]+ \d{4} ')
 
     def okumalar(self):
         with gzip.open(os.path.join(DEPO, 'kanit', 'yerel_gunluk.jsonl.gz'), 'rt', encoding='utf-8') as f:
@@ -135,9 +141,13 @@ class KanittakiOkumalar(unittest.TestCase):
         for url, o in self.okumalar():
             if not o or not o.get('kunye') or o.get('tarih') is None or o.get('sayi') is None or 'mukerrer' not in o:
                 continue
+            if not self.KUNYE_BASI.match(o['kunye']):
+                continue
             with self.subTest(url=url):
                 p = oku(f'<p>{o["kunye"]}</p>')
-                self.assertEqual((p['tarih'], p['sayi'], p['mukerrer']), (o['tarih'], o['sayi'], o['mukerrer']))
+                self.assertEqual((p['tarih'], p['sayi']), (o['tarih'], o['sayi']))
+                if o['mukerrer'] == 0 or 'mukerrer' in o['kunye']:
+                    self.assertEqual(p['mukerrer'], o['mukerrer'])
             sayac += 1
         self.assertGreater(sayac, 0, 'kanıt dosyasında yeniden okunacak kayıt bulunamadı')
 
@@ -147,6 +157,16 @@ class AgKilidi(unittest.TestCase):
         # istek() her Exception'ı yakalayıp yeniden dener; kilit BaseException olduğu için yutulamaz
         with self.assertRaises(AgaCikildi):
             yt.istek(yt.BASE + 'eskiler/2026/11/20261101.htm', deneme=1)
+
+    def test_alt_surec_aga_cikamaz(self):
+        # yaz_ciktilar()ın çalıştırdığı render_readme.py gibi alt süreçler de kilitli (tests/alt_surec/sitecustomize.py)
+        for kod in ('import urllib.request; urllib.request.urlopen("https://www.resmigazete.gov.tr/")',
+                    'import socket; socket.create_connection(("www.resmigazete.gov.tr", 443), timeout=1)'):
+            with self.subTest(kod=kod):
+                r = subprocess.run([sys.executable, '-B', '-c', kod], capture_output=True, text=True, timeout=60,
+                                   env=dict(os.environ, PYTHONPATH=ALT_SUREC_PYTHONPATH))
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn('AgaCikildi', r.stderr)
 
 
 if __name__ == '__main__':

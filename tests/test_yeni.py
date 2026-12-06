@@ -3,7 +3,7 @@ geçici bir kopyasında çalışır; deponun kendisine hiçbir şey yazılmaz.""
 import argparse, contextlib, csv, datetime, gzip, json, os, unittest
 from unittest import mock
 
-from ortak import SahteSite, agac_ozeti, gecici_depo, sayfa_a, sayfa_yayimsiz, sessiz, yt
+from ortak import SahteSite, agac_ozeti, gecici_depo, gunluk_adres, sayfa_a, sayfa_yayimsiz, sessiz, yt
 
 
 def liste_oku():
@@ -36,7 +36,7 @@ class Yeni(unittest.TestCase):
             yt.cmd_yeni(argparse.Namespace(bitis=bitis.isoformat(), bekle=0, kuru=False))
 
     def url(self, d, k=0):
-        return yt.gunluk_url(d, k)
+        return gunluk_adres(d, k)
 
     def yeni_kanit(self):
         """Bu çalışmanın kanıt dosyasına eklediği kayıtlar (depodan gelen eski kayıtlar sayılmaz: günlük iş her gün yenilerini ekler)."""
@@ -112,13 +112,19 @@ class Yeni(unittest.TestCase):
                     'data/dogrulama_raporu.json'):
             self.assertEqual(once[yol], sonra[yol], f'{yol} değişti')
         k = self.yeni_kanit()
-        if zaten:
-            self.assertEqual(k, [])
-            return
-        self.assertEqual(len(k), 1)   # gazetenin yayımlanmadığı gün kanıta bir kez yazılır
-        self.assertEqual(k[0]['tarih'], d.isoformat())
-        self.assertTrue(k[0]['okunan']['yayimlanmadi'])
-        self.assertIsNone(k[0]['okunan']['sayi'])
+        if not zaten:
+            self.assertEqual(len(k), 1)   # gazetenin yayımlanmadığı gün kanıta bir kez yazılır
+            self.assertEqual(k[0]['tarih'], d.isoformat())
+            self.assertTrue(k[0]['okunan']['yayimlanmadi'])
+            self.assertIsNone(k[0]['okunan']['sayi'])
+        self.assertIn(self.url(d, 1), self.site.istekler)   # yayımlanmayan günün M sayfaları da yoklanır
+        # Ertesi sabahki çalışma (sonraki sayı henüz yok) aynı günü yeniden okur ama kanıta yeniden yazmaz
+        self.ilk_kanit = len(kanit_oku())
+        self.calistir(d)
+        self.assertEqual(self.yeni_kanit(), [], 'yayımlanmayan gün kanıta ikinci kez yazıldı')
+        sonra2 = agac_ozeti(self.kok)
+        for yol in ('data/resmi_gazete_sayilari.csv', 'data/resmi_gazete_sayilari.json'):
+            self.assertEqual(once[yol], sonra2[yol], f'{yol} değişti')
 
     # ------------------------------------------------------------------ hiçbir şey yazmadan durması gerekenler
     def durur(self, bitis, ileti):
