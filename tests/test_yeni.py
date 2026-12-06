@@ -29,6 +29,7 @@ class Yeni(unittest.TestCase):
         self.son_n, self.son_t = int(son['sayi']), datetime.date.fromisoformat(son['tarih'])
         self.muk_son = sum(1 for r in rows if r['mukerrer'] != '0' and r['sayi'] == son['sayi'])
         self.ilk_satir = len(rows)
+        self.ilk_kanit = len(kanit_oku())   # kanıt dosyası yalnızca sona eklenir: bu çalışmanın yazdıkları bu sıradan sonradır
 
     def calistir(self, bitis):
         with sessiz():
@@ -36,6 +37,12 @@ class Yeni(unittest.TestCase):
 
     def url(self, d, k=0):
         return yt.gunluk_url(d, k)
+
+    def yeni_kanit(self):
+        """Bu çalışmanın kanıt dosyasına eklediği kayıtlar (depodan gelen eski kayıtlar sayılmaz: günlük iş her gün yenilerini ekler)."""
+        hepsi = kanit_oku()
+        self.assertGreaterEqual(len(hepsi), self.ilk_kanit, 'kanıt dosyasından kayıt silindi')
+        return hepsi[self.ilk_kanit:]
 
     def satirlar(self, **kosul):
         return [r for r in liste_oku() if all(r[k] == v for k, v in kosul.items())]
@@ -60,7 +67,7 @@ class Yeni(unittest.TestCase):
         j = self.json_kaydi(n, 0)
         self.assertEqual(len(j), 1)
         self.assertEqual((j[0]['tarih'], j[0]['tarih_kaynagi']), (d.isoformat(), 'eskiler'))
-        k = [e for e in kanit_oku() if e['tarih'] == d.isoformat()]
+        k = [e for e in self.yeni_kanit() if e['tarih'] == d.isoformat()]
         self.assertEqual(len(k), 1)
         self.assertEqual((k[0]['okunan']['sayi'], k[0]['mukerrer_sayfalari']), (n, [{'k': 1, 'durum': 404}]))
         with open(yt.RAPOR, encoding='utf-8') as f:
@@ -86,24 +93,32 @@ class Yeni(unittest.TestCase):
         self.assertEqual((eklenen[0]['tarih'], eklenen[0]['url']), (d.isoformat(), self.url(d, k)))
         self.assertEqual(len(liste_oku()), self.ilk_satir + 1)
         self.assertEqual(len(self.json_kaydi(n, k)), 1)
-        gec = [e for e in kanit_oku() if e['tarih'] == d.isoformat() and 'gec_mukerrer_sayfalari' in e]
+        # son günün kanıt kaydı varsa yalnızca M{muk_son+1}'den sonrası yoklanır ('gec_mukerrer_sayfalari'); kaydı yoksa (satır
+        # elle eklenmiş) gün baştan okunur ('mukerrer_sayfalari'). İkisinde de M{k} bulunmuş, M{k+1} 404 olmalı.
+        gec = [e for e in self.yeni_kanit() if e['tarih'] == d.isoformat()]
         self.assertEqual(len(gec), 1)
+        sayfalar = gec[0].get('gec_mukerrer_sayfalari') or gec[0].get('mukerrer_sayfalari')
+        self.assertEqual([(m['k'], m['durum']) for m in sayfalar[-2:]], [(k, 200), (k + 1, 404)])
 
     def test_yayimlanmayan_gun_satir_eklemez(self):
         d = self.son_t + datetime.timedelta(days=1)
         self.site.ozel[self.url(d)] = (200, sayfa_yayimsiz())
+        # günlük iş bu günü yayımsız olarak zaten kaydetmişse (sonraki sayı henüz listede değilken) kayıt yinelenmez
+        zaten = any(e['tarih'] == d.isoformat() and (e.get('okunan') or {}).get('yayimlanmadi') for e in kanit_oku())
         once = agac_ozeti(self.kok)
-        kanit_once = len(kanit_oku())
         self.calistir(d)
         sonra = agac_ozeti(self.kok)
         for yol in ('data/resmi_gazete_sayilari.csv', 'data/resmi_gazete_sayilari.json', 'data/yillik_ozet.csv',
                     'data/dogrulama_raporu.json'):
             self.assertEqual(once[yol], sonra[yol], f'{yol} değişti')
-        k = kanit_oku()
-        self.assertEqual(len(k), kanit_once + 1)   # gazetenin yayımlanmadığı gün kanıta bir kez yazılır
-        self.assertEqual(k[-1]['tarih'], d.isoformat())
-        self.assertTrue(k[-1]['okunan']['yayimlanmadi'])
-        self.assertIsNone(k[-1]['okunan']['sayi'])
+        k = self.yeni_kanit()
+        if zaten:
+            self.assertEqual(k, [])
+            return
+        self.assertEqual(len(k), 1)   # gazetenin yayımlanmadığı gün kanıta bir kez yazılır
+        self.assertEqual(k[0]['tarih'], d.isoformat())
+        self.assertTrue(k[0]['okunan']['yayimlanmadi'])
+        self.assertIsNone(k[0]['okunan']['sayi'])
 
     # ------------------------------------------------------------------ hiçbir şey yazmadan durması gerekenler
     def durur(self, bitis, ileti):
