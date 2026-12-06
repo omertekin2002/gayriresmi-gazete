@@ -23,6 +23,23 @@ SUREC_NOTU = "arşiv PDF'i 10 MB'tan büyük; künye yerel indirmeyle okundu"
 MUKERRER_KURALLARI = ('baskiyi_izle', 'hep_sira')
 
 
+# ----------------------------------------------------------------------------- arama (bul.js ve atif.py ortak verisi)
+def rumi_sinirlari():
+    """scripts/rgdate.py to_greg_year'ın Rumi kabul ettiği yıllar ve farkı: [ilk, son, fark]."""
+    import rgdate
+    ys = [y for y in range(1200, 1500) if rgdate.to_greg_year(y) != y]
+    return [min(ys), max(ys), rgdate.to_greg_year(min(ys)) - min(ys)]
+
+
+def arama_aylari():
+    """Katlanmış ay adı → ay numarası: rgdate.MONTH_MAP (eski ay adları dahil) ve ay adlarının üç harfli kısaltmaları."""
+    import rgdate
+    aylar = dict(rgdate.MONTH_MAP)
+    for i, s in enumerate(AY_SLUG):
+        aylar.setdefault(s[:3], i + 1)
+    return aylar
+
+
 # ----------------------------------------------------------------------------- biçimler
 def gun(iso):
     return datetime.date.fromisoformat(iso)
@@ -426,6 +443,17 @@ class Veri:
                 dizge.append('x')
                 istisna[g] = [[y.sayi, y.muk] for y in ys]
         return {'bas': self.ilk_tarih, 'd': ''.join(dizge), 'x': istisna}
+
+    def arama_verisi(self, kural, onek=''):
+        """Arama kutusunun (site/varliklar/bul.js) ve scripts/atif.py'nin çözümleyici verisi: cozumleyici() dizgesi, son sayı,
+        ay adları tablosu, Rumi yıl sınırları. Sitede <script id="rg-veri"> olarak gömülür (site_uret.Site.rg_veri());
+        onek, sitenin kök yolu (ör. «/gayriresmi-gazete»; atif.py'de boş)."""
+        c = self.cozumleyici()
+        return {'bas': c['bas'], 'd': c['d'], 'x': c['x'], 'son': {'sayi': self.son_sayi, 'tarih': self.son.tarih},
+                'olusturma': self.olusturma, 'gb': self.gunluk_baslangic, 'kural': kural, 'onek': onek, 'aylar': arama_aylari(),
+                'rumi': rumi_sinirlari(),
+                'kurulus': f'İlk sayı: {tarih_uzun(self.ilk_tarih)} ({self.asil[0].yayin_adi}, Sayı {self.asil[0].sayi}). '
+                           f'Liste bu tarihten öncesini kapsamaz.'}
 
     def cozumleyici_sinamasi(self):
         """cozumleyici() dizgesini geri çözüp listeyle karşılaştırır: (birebir_tutuyor_mu, tutmayan_günler).
