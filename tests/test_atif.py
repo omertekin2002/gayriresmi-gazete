@@ -173,10 +173,14 @@ class Beklentiler(Ortak):
         d = self.R.denetle('RG 01.05.1927/588 M1 ve RG 09.07.2018/30473 M2')
         self.assertEqual([x['kopya'] for x in d], ['01.05.1927 tarihli ve 588 (Mükerrer) sayılı Resmî Gazete',
                                                   '09.07.2018 tarihli ve 30473 (2. Mükerrer) sayılı Resmî Gazete'])
-        # listede olmayan mükerrer: uyuşur kartı asıl sayıya gider, ama kopyalanacak atıf verilmez
+        # listede olmayan mükerrer: toplu denetimde çözülemedi sayılır, nötr sayı kartı gösterilir ve kopya verilmez
         d = self.R.denetle('RG 09.07.2018/30473 M9 ve RG 12.10.2004/25611 mükerrer ve RG 01.05.1927/588 (Mükerrer)')
-        self.assertEqual([(x['sonuc'], x['kopya']) for x in d], [('uyusur', None), ('uyusur', None),
-                                                                 ('uyusur', '01.05.1927 tarihli ve 588 (Mükerrer) sayılı Resmî Gazete')])
+        self.assertEqual([(x['sonuc'], x['kart']['sinif'], x['kopya']) for x in d],
+                         [('cozulemedi', '', None), ('cozulemedi', '', None),
+                          ('uyusur', 'uyusur', '01.05.1927 tarihli ve 588 (Mükerrer) sayılı Resmî Gazete')])
+        self.assertIn('9. mükerrer listede yok.', d[0]['kart']['notlar'][0])
+        self.assertNotIn('✓', '\n'.join(d[0]['kart']['satirlar']))
+        self.assertTrue(A.satir(d[0]['kart'], 'https://ornek.org').startswith('→ Sayı 30473 · 09.07.2018 · https://ornek.org/sayi/30473/\n'))
         d = self.R.denetle('RG 15.12.2099/99999')[0]
         self.assertEqual((d['sonuc'], d['kart']['satirlar'][0]), ('cozulemedi', 'Sayı 99999 henüz listede yok.'))
 
@@ -315,10 +319,19 @@ class KomutSatiri(unittest.TestCase):
             with open(yol, 'w', encoding='utf-8') as f:
                 f.write(metin)
             out = json.loads(self.calistir('--metin', yol, '--json'))
+            # CRLF satır sonları çevrilmez: bas/son özgün dosyadaki konumları gösterir
+            crlf = "Birinci satır\r\n12/10/2004 tarihli\r\nve 25611 sayılı Resmî Gazete\r\nRG 09.11.1982/17863\r\n"
+            yol_crlf = os.path.join(td, 'crlf.txt')
+            with open(yol_crlf, 'wb') as f:
+                f.write(crlf.encode('utf-8'))
+            out_crlf = json.loads(self.calistir('--metin', yol_crlf, '--json'))
         self.assertEqual([(d['atif'], d['sonuc']) for d in out],
                          [('12.10.2004/25611', 'uyusur'), ('13.10.1994/22079', 'uyusmaz'), ('01.05.1927/588 M1', 'uyusur')])
         self.assertEqual(metin[out[0]['bas']:out[0]['son']], out[0]['metin'])
         self.assertTrue(out[2]['kart']['url'].endswith('/sayi/588/#m1'))
+        self.assertEqual([d['atif'] for d in out_crlf], ['12.10.2004/25611', '09.11.1982/17863'])
+        for d in out_crlf:
+            self.assertEqual(crlf[d['bas']:d['son']], d['metin'])
         self.assertEqual(self.calistir('--metin', os.devnull).strip(), 'Metinde Resmî Gazete atfı bulunamadı.')
 
     def test_ice_alma_veri_okumaz(self):

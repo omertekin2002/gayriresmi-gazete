@@ -117,7 +117,7 @@ bir isteğe yazılmaz (sayfa bunu da söyler). Çıkarıcı `site/varliklar/bul.
 «RG», «R.G.», «Ceride-i Resmiye»; ekli ya da eksiz) bağlıysa atıf sayılır: düzyazıda «<tarih> tarih(li) ve <sayı> sayılı
 [Mükerrer] Resmî Gazete», künyede «RG[:,] [Tarihi:] <tarih> [/,-] [Sayısı:] <sayı> [M<k> | (Mükerrer)]». Böylece «… tarihli
 ve 5237 sayılı Kanun» gibi kanun ve karar atıfları alınmaz. Her satır ilk yanıt kartının sınıfını (✓ uyuşuyor, ✕ uyuşmuyor)
-gösterir; tarihi de sayısı da listenin sonrasında kalan atıf «çözülemedi» sayılır. Örnekler `site/sinama/metin_ornekleri.json`;
+gösterir; tarihi de sayısı da listenin sonrasında kalan ya da istediği mükerrer listede bulunmayan atıf «çözülemedi» sayılır. Örnekler `site/sinama/metin_ornekleri.json`;
 derleme kapısı (`js_sinamalari`) ve `tests/test_atif.py` ikisini de sınar. Sayfa site haritasındadır.
 
 Derleme kapılarından biri (JavaScript ayrıştırıcı örnekleri) `node` ister; GitHub'ın ubuntu çalıştırıcılarında var. `node`

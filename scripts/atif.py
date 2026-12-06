@@ -166,7 +166,7 @@ class Cozumleyici:
         tarih = (r'\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2} *\. *\d{1,2} *\. *\d{4}|\d{1,2} */ *\d{1,2} */ *\d{4}|\d{1,2} *- *\d{1,2} *- *\d{4}|'
                  r'\d{1,2} *(?:\. *)?(?:' + ay_re + r')[a-z]* *,? *\d{4})(?!\d)')
         self.r_duz = _re('(' + tarih + r') *tarih(?:li|i)?\b *,? *(?:ve +)?(' + _A_SAYI + r')(?: *\(? *(' + _A_MUK + r') *\)?)? *sayili\b *'
-                         r'(?:\(? *(' + _A_MUK + r') *\)? *)?' + _A_RG + r'(?: *\( *(' + _A_MUK + r') *\))?')
+                         r'(?:\(? *(' + _A_MUK + r') *\)? *)?' + _A_RG + r'(?: *\( *(' + _A_MUK + r') *\)| *[-–—] *(' + _A_MUK + r'))?')
         self.r_kunye = _re(_A_RG + r' *[:,]? *(?:tarihi? *(?:ve *sayisi)? *:? *)?(' + tarih + r') *(?:[,/;-] *)*(?:' + _A_RG + ' *)?'
                            r'(?:(?:sayisi|sayi|no) *\.? *:? *)?(' + _A_SAYI + r')(?: *-? *m *([1-9])\b| *\(? *(' + _A_MUK + r') *\)?)?'
                            r'(?! *(?:sayili\b|numara|nolu|no\b|kanun|\.? *(?:madde|fikra|bent)))')
@@ -501,7 +501,7 @@ class Cozumleyici:
                 ix.append(i)
         f = ''.join(f)
         bul = []
-        for desen, gt, gs, gm, gk in ((self.r_duz, 1, 2, (3, 4, 5), 0), (self.r_kunye, 1, 2, (4,), 3)):
+        for desen, gt, gs, gm, gk in ((self.r_duz, 1, 2, (3, 4, 5, 6), 0), (self.r_kunye, 1, 2, (4,), 3)):
             for m in desen.finditer(f):
                 muk = next((m[g] for g in gm if m[g]), '')
                 if gk and m[gk]:
@@ -522,7 +522,8 @@ class Cozumleyici:
         return out
 
     def denetle(self, metin):
-        """Her atıf için ilk yanıt kartı ve sonuç: uyusur, uyusmaz ya da cozulemedi (tarih de sayı da listenin sonrasında)."""
+        """Her atıf için ilk yanıt kartı ve sonuç: uyusur, uyusmaz ya da cozulemedi (tarih de sayı da listenin sonrasında,
+        ya da istenen mükerrer listede yok)."""
         out = []
         for a in self.ayikla(metin):
             c = self.cozumle(a['atif'])
@@ -534,8 +535,10 @@ class Cozumleyici:
                 sonuc = 'cozulemedi'
             m = re.search(r'#m(\d+)\Z', k['href'] or '')
             h = int(m[1]) if m else 0
-            # kopyalanacak atıf yalnızca istenen yayın bulunduysa (listede olmayan bir mükerrer asıl sayıyla değiştirilmez)
-            if sonuc == 'uyusur' and not (c.get('k') and (not h or (not c.get('kSirasiz') and c['k'] != h))):
+            # istenen mükerrer listede yoksa (kart asıl sayıya dönmüşse) atıf çözülemedi sayılır, nötr sayı kartı gösterilir ve kopya verilmez
+            if sonuc == 'uyusur' and c.get('k') and (not h or (not c.get('kSirasiz') and c['k'] != h)):
+                sonuc, k = 'cozulemedi', self.sayi_karti(c['n'], c['k'])
+            if sonuc == 'uyusur':
                 kopya = (f"{nokta(c['tarih'])} tarihli ve {c['n']}" + (f" ({self.muk_ad(c['tarih'], h)})" if h else '')
                          + ' sayılı Resmî Gazete')
             out.append({**a, 'sonuc': sonuc, 'kart': k, 'kopya': kopya})
@@ -619,7 +622,7 @@ def metin_denetimi(R, yol, json_mu, kok):
     if yol == '-':
         metin = sys.stdin.read()
     else:
-        with open(yol, encoding='utf-8') as f:
+        with open(yol, encoding='utf-8', newline='') as f:
             metin = f.read()
     ds = R.denetle(metin)
     if json_mu:

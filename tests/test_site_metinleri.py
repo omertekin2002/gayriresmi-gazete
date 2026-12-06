@@ -68,7 +68,9 @@ class Metinler(unittest.TestCase):
             metinler('gunluk_otomatik', 'durdu')
 
     def test_depodaki_ayar(self):
-        self.assertEqual(S.guncelleme_bicimi(ayar_oku()), 'gunluk_otomatik')
+        ayar = ayar_oku()
+        self.assertIn(S.guncelleme_bicimi(ayar), S.GUNCELLEME_BICIMLERI)
+        self.assertIn(S.bakim_durumu(ayar), S.BAKIM_DURUMLARI)
 
 
 class Sayfalar(unittest.TestCase):
@@ -90,22 +92,29 @@ class Sayfalar(unittest.TestCase):
                     sayfalar[ad] = f.read()
         return sayfalar
 
-    def test_depodaki_ayarla(self):
-        s = self.uret()
+    def test_gunluk_otomatik(self):
+        s = self.uret(guncelleme='gunluk_otomatik', bakim_durumu='etkin')
         for ad, metin in s.items():
             with self.subTest(sayfa=ad):
                 self.assertNotRegex(metin, ELLE)
         self.assertIn("Etkin. Liste her gün, Türkiye'deki bir bilgisayardan kendiliğinden güncellenir", s['hakkinda'])
         self.assertIn('Liste her gün kendiliğinden güncellenir; daha yeni sayılar için', s['son'])
 
+    def test_depodaki_ayarla(self):
+        ayar = ayar_oku()
+        s = self.uret()
+        self.assertIn(S.bakim_metni(ayar, self.veri.olusturma, self.veri.son_sayi, self.veri.son_tarih), s['hakkinda'])
+        self.assertIn(S.guncelleme_cumlesi(ayar), s['son'])
+
     def test_elle(self):
-        s = self.uret(guncelleme='elle')
+        s = self.uret(guncelleme='elle', bakim_durumu='etkin')
         self.assertIn('Liste elle, Türkiye', s['hakkinda'])
         self.assertIn('Liste elle güncellenir;', s['son'])
 
     def test_sinirli(self):
-        s = self.uret(bakim_durumu='sinirli')
+        s = self.uret(guncelleme='gunluk_otomatik', bakim_durumu='sinirli')
         self.assertIn('Sınırlı. Liste artık düzenli güncellenmiyor;', s['hakkinda'])
+        self.assertIn('Liste artık düzenli güncellenmiyor; daha yeni sayılar için', s['son'])
 
 
 class KomutSatiri(unittest.TestCase):
