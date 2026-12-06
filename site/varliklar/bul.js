@@ -13,11 +13,11 @@
   var D = V.d, N = D.length;
   var BAS = utc(V.bas);
   var P = new Int32Array(N);
-  var ek = {};
+  var ek = {}, mukGunu = {};   // ek: asıl sayısından başka bir günde yayımlanan mükerrer adedi; mukGunu['n/k']: o mükerrerin tarihi
   (function () {
     var c = 0;
     for (var i = 0; i < N; i++) { var k = D.charCodeAt(i); if (k >= 49 && k <= 56) c++; P[i] = c; }
-    for (var g in V.x) V.x[g].forEach(function (p) { if (p[1]) ek[p[0]] = (ek[p[0]] || 0) + 1; });
+    for (var g in V.x) V.x[g].forEach(function (p) { if (p[1]) { ek[p[0]] = (ek[p[0]] || 0) + 1; mukGunu[p[0] + '/' + p[1]] = g; } });
   })();
 
   // ------------------------------------------------------------ tarih yardımcıları
@@ -53,6 +53,7 @@
     while (lo < hi) { var mid = (lo + hi) >> 1; if (P[mid] >= n) hi = mid; else lo = mid + 1; }
     return { tarih: iso(BAS + lo * GUN_MS), muk: (+D.charAt(lo) - 1) + (ek[n] || 0) };
   }
+  function baskaGun(n, k) { return k ? mukGunu[n + '/' + k] || null : null; }   // mükerrer asıl sayısından başka bir günde ise tarihi
   function komsu(j, yon) { for (var i = j + yon; i >= 0 && i < N; i += yon) { var c = D.charAt(i); if (c !== '0' && c !== 'x') return { n: P[i], tarih: iso(BAS + i * GUN_MS) }; } return null; }
   function mukAd(t, k) { return (V.kural === 'baskiyi_izle' && t < V.gb && k === 1) ? 'Mükerrer' : k + '. Mükerrer'; }
   function sayiUrl(n, k) { return yol('/sayi/' + n + '/') + (k ? '#m' + k : ''); }
@@ -121,9 +122,10 @@
     if (!b) return sonrakiKarti(n);
     var notlar = '';
     if (k && k > b.muk) notlar = '<p>Bu numaranın ' + (b.muk ? b.muk + ' mükerreri var; ' + k + '. mükerrer listede yok.' : 'mükerreri yok.') + '</p>';
-    var hedef = k && k <= b.muk ? k : 0;
-    var baslik = (ust ? '<p class="baslik">' + ust + '</p>' : '') + '<p class="baslik">Sayı ' + n + (hedef ? ' · ' + mukAd(b.tarih, hedef) : '') + ' · ' + gunlu(b.tarih) + '</p>';
-    return kart('', baslik + '<p>' + aileMetni(n, b.muk) + '</p>' + notlar, [[n + (hedef ? ' ' + mukAd(b.tarih, hedef) : '') + ' sayfasını aç', sayiUrl(n, hedef)]]);
+    var hedef = k && k <= b.muk ? k : 0, mt = baskaGun(n, hedef), t = mt || b.tarih;
+    if (mt) notlar += '<p>Asıl sayı ' + n + ' başka bir günde yayımlandı: ' + gunlu(b.tarih) + '.</p>';
+    var baslik = (ust ? '<p class="baslik">' + ust + '</p>' : '') + '<p class="baslik">Sayı ' + n + (hedef ? ' · ' + mukAd(t, hedef) : '') + ' · ' + gunlu(t) + '</p>';
+    return kart('', baslik + '<p>' + aileMetni(n, b.muk) + '</p>' + notlar, [[n + (hedef ? ' ' + mukAd(t, hedef) : '') + ' sayfasını aç', sayiUrl(n, hedef)]]);
   }
   function sonrakiKarti(n) {
     return kart('', '<p class="baslik">Sayı ' + n + ' henüz listede yok.</p><p>Listedeki son sayı ' + V.son.sayi + ' (' + nokta(V.son.tarih) +
@@ -159,19 +161,36 @@
     return '';
   }
   function eslesmeKarti(t, n, s) {
-    var b = gunBilgisi(t), nb = sayiTarihi(n);
-    if (b.tur === 'asil' && b.n === n) {
-      var k = s.k, not = '';
-      if (k && k > b.muk) not = '<p>Bu numaranın ' + (b.muk ? b.muk + ' mükerreri var; ' + k + '. mükerrer listede yok.' : 'mükerreri yok.') + '</p>';
-      else if (s.kSirasiz && b.muk > 1) not = '<p>Sıra yazılmamış; bu numaranın ' + b.muk + ' mükerreri var, ilki açılıyor.</p>';
-      var h = k && k <= b.muk ? k : 0;
-      return kart('uyusur', '<p class="baslik">✓ Tarih ile sayı uyuşuyor</p><p>Sayı ' + n + (h ? ' · ' + mukAd(t, h) : '') + ' · ' + gunlu(t) + '</p><p>' +
-        aileMetni(n, b.muk) + '</p>' + not, [[n + (h ? ' ' + mukAd(t, h) : '') + ' sayfasını aç', sayiUrl(n, h)]]);
+    var b = gunBilgisi(t), nb = sayiTarihi(n), k = s.k, not = '', j;
+    // yalnız mükerrer yayımlanan gün (istisna): atıftaki numara o günün mükerrerlerinden biriyse uyuşur
+    if (b.tur === 'istisna' && nb) {
+      var bu = b.liste.filter(function (p) { return p[0] === n && p[1]; }), sec = 0;
+      if (k && !s.kSirasiz) { for (j = 0; j < bu.length; j++) if (bu[j][1] === k) sec = k; }
+      else if (bu.length) {
+        sec = bu[0][1];
+        if (bu.length > 1) not = '<p>Sıra yazılmamış; bu tarihte bu numaranın ' + bu.length + ' mükerreri var, ilki açılıyor.</p>';
+      }
+      if (sec) return kart('uyusur', '<p class="baslik">✓ Tarih ile sayı uyuşuyor</p><p>Sayı ' + n + ' · ' + mukAd(t, sec) + ' · ' + gunlu(t) + '</p><p>' +
+        aileMetni(n, nb.muk) + '</p><p>Asıl sayı ' + n + ' başka bir günde yayımlandı: ' + gunlu(nb.tarih) + '.</p>' + not,
+        [[n + ' ' + mukAd(t, sec) + ' sayfasını aç', sayiUrl(n, sec)]]);
     }
-    var satirlar = [], eylem = [];
+    if (b.tur === 'asil' && b.n === n) {
+      // atıftaki mükerrer asıl sayının gününde değilse uyuşmaz (sıra yazılmamışsa bu günün ilk mükerreri seçilir)
+      if (k && k <= b.muk && baskaGun(n, k) && s.kSirasiz) for (j = 1; j <= b.muk; j++) if (!baskaGun(n, j)) { k = j; break; }
+      if (!(k && k <= b.muk && baskaGun(n, k))) {
+        if (k && k > b.muk) not = '<p>Bu numaranın ' + (b.muk ? b.muk + ' mükerreri var; ' + k + '. mükerrer listede yok.' : 'mükerreri yok.') + '</p>';
+        else if (s.kSirasiz && b.muk > 1) not = '<p>Sıra yazılmamış; bu numaranın ' + b.muk + ' mükerreri var, ilki açılıyor.</p>';
+        var h = k && k <= b.muk ? k : 0;
+        return kart('uyusur', '<p class="baslik">✓ Tarih ile sayı uyuşuyor</p><p>Sayı ' + n + (h ? ' · ' + mukAd(t, h) : '') + ' · ' + gunlu(t) + '</p><p>' +
+          aileMetni(n, b.muk) + '</p>' + not, [[n + (h ? ' ' + mukAd(t, h) : '') + ' sayfasını aç', sayiUrl(n, h)]]);
+      }
+    }
+    var satirlar = [], eylem = [], mt = nb && k && k <= nb.muk ? baskaGun(n, k) : null;
+    if (mt) { satirlar.push(n + ' ' + mukAd(mt, k) + ' → ' + gunlu(mt)); eylem.push([n + ' ' + mukAd(mt, k) + ' sayfasını aç', sayiUrl(n, k)]); }
     if (nb) { satirlar.push(n + ' sayılı Resmî Gazete → ' + gunlu(nb.tarih)); eylem.push([n + ' sayısını aç', sayiUrl(n)]); }
     else satirlar.push(n + ' numaralı sayı listede yok (son sayı ' + V.son.sayi + ').');
-    if (b.tur === 'asil') {
+    if (b.tur === 'asil' && b.n === n) satirlar.push(nokta(t) + ' tarihinde ' + n + ' numaralı asıl sayı yayımlandı; ' + mukAd(mt, k).toLocaleLowerCase('tr') + ' o gün yayımlanmadı.');
+    else if (b.tur === 'asil') {
       satirlar.push(nokta(t) + ' tarihli sayı → ' + b.n); eylem.push([b.n + ' sayısını aç', sayiUrl(b.n)]);
       var ipucu = hane(n, b.n); if (ipucu) satirlar.push(ipucu);
     } else if (b.tur === 'yok') { satirlar.push(nokta(t) + ' tarihinde yayım yok.'); eylem.push(['Bu günün sayfası', yol('/tarih/' + t + '/')]); }

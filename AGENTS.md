@@ -38,7 +38,7 @@ T.C. Resmî Gazete'nin 1921'den bugüne yayımlanmış bütün sayılarının re
 | `README.md` | Depo tanıtımı | `scripts/render_readme.py` (`scripts/README.template.md` + `data/` + `kanit/`); `yerel_tamamla.py` listeyi her yazışında yeniden üretir |
 | `EKSIKLER.md` | Açık sorular, kapatılanlar, bakım rehberi | Elle; durum satırı ve sayımlar yazıldığı günün durumunu gösterir |
 | `scripts/` | Bütün araçlar | Elle |
-| `tests/` | Günlük iş için çevrimdışı sınamalar (`unittest`; deponun geçici kopyasında, sahte günlük sayfalarla çalışır) | Elle |
+| `tests/` | Günlük iş için çevrimdışı sınamalar (`unittest`; deponun geçici kopyasında, sahte günlük sayfalarla çalışır) ve arama kutusunun (`bul.js`) örnek sınaması | Elle |
 | `site/` | Şablonlar (`sablon/`), stil ve betikler (`varliklar/`), ayarlar (`ayarlar.json`), sınama örnekleri (`sinama/`), tek sayfalık HTML görünümünün parçaları (`head.html`, `body.html`, `app.js`) | Elle |
 | `yerel/` | Makineye özgü çalışma dosyaları, günlük, kilit, uyarı ayarı | Git'e girmez |
 | `_site/` | Üretilen site | Git'e girmez |
@@ -80,6 +80,8 @@ scripts/guncelle.sh                              # elle günlük rutin: yeni say
 
 `site_uret.py --denetle` bütün siteyi üretir (yaklaşık 40.000 dosya, 270 MB, bir dakika kadar); ağır bir iştir, aynı anda
 başka ağır bir işle çalıştırmayın. JavaScript sınamaları `node` ister; `node` yoksa atlanır ve rapor bunu söyler.
+Arama kutusunun örnekleri (`site/sinama/`) siteyi üretmeden `tests/test_bul.py` ile de çalışır; `node` yoksa bu sınama
+yerelde atlanır, CI'da hata verir.
 
 ## Günlük otomatik güncelleme
 
