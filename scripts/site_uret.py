@@ -8,7 +8,8 @@
   python3 scripts/site_uret.py --kok-url https://alan.adi   # kalıcı kök adres (yoksa site/ayarlar.json, o da boşsa yerel önizleme)
 
 Çıktı dizini git'e girmez (.gitignore: _site/). Rakamların hepsi scripts/olgular.py'den gelir; şablonlarda rakam yazılmaz
-(--denetle bunu da sınar). Sayfa düzeni: site/sablon/*.html; stil ve betikler: site/varliklar/.
+(--denetle bunu da sınar). Sayfa düzeni: site/sablon/*.html; stil ve betikler: site/varliklar/. Tam derleme listeyi
+/veri/v1/ altında JSON olarak da yazar (veri_uclari(); şema site/YAYIN.md «Veri uçları»).
 """
 import argparse, collections, datetime, gzip, hashlib, html, http.server, json, os, re, shutil, string, subprocess, sys
 import tempfile, time, unicodedata
@@ -648,12 +649,188 @@ class Site:
             b = f'{O.tarih_gunlu(g)}: {n} sayılı {yayin_kisa(y)} {v.mukerrer_etiketi(y, self.kural)}' + UNLEM
             self.yonlendirme(f'/tarih/{g}/', f'/sayi/{n}/#m{k}', f'/sayi/{n}/', b,
                              f'{O.tarih_gunlu(g)} tarihinde yalnız {n} numaralı sayının mükerreri yayımlandı. Resmî değildir.', 'tarih_kisayol')
+        if not self.yil:   # veri uçları yalnızca tam derlemede (önizleme listenin bir yılını gösterir)
+            for yol, b in veri_uclari(v, self.ayar).items():
+                self.yaz(f'{VERI_DIZINI}/{yol}', b, 'veri')
         self.haritalar()
 
 
 def _q(s):
     from urllib.parse import quote
     return quote(s, safe='')
+
+
+# ============================================================================ veri uçları (/veri/v1/)
+# Şema site/YAYIN.md «Veri uçları» bölümündedir. v1 yalnızca isteğe bağlı yeni alanlar kazanır; kırıcı bir değişiklik
+# (alan silmek, adını ya da türünü değiştirmek, yol değiştirmek) /veri/v2/'ye gider.
+VERI_SURUMU = 1
+VERI_DIZINI = f'veri/v{VERI_SURUMU}'
+YIL_DOSYASI = re.compile(r'yil/(\d{4})\.json')
+
+
+def _json_bayt(nesne, girinti=None):
+    """UTF-8 JSON (ensure_ascii=False), sonunda satır sonu. Girintisizse boşluksuz ayırıcılar."""
+    ayirici = None if girinti is not None else (',', ':')
+    return (json.dumps(nesne, ensure_ascii=False, indent=girinti, separators=ayirici) + '\n').encode('utf-8')
+
+
+def veri_kaydi(v, y):
+    """Bir yayının kaydı: data/resmi_gazete_sayilari.json'daki biçimin aynısı (aynı alanlar, aynı sıra; tarih_kaynagi kısa
+    kodla, boş not null)."""
+    return {'sira': y.sira, 'tarih': y.tarih, 'sayi': y.sayi, 'mukerrer': y.muk, 'yayin_adi': y.yayin_adi, 'url': y.url,
+            'tarih_kaynagi': v.sozluk[y.kaynak]['kod'], 'not': y.not_ or None}
+
+
+def veri_uclari(v, ayar):
+    """/veri/v1/ dosyaları: {VERI_DIZINI'ne göreli yol: bayt}. Yalnızca listeden ve ayarlardan üretilir (saat okunmaz); aynı
+    veriden iki üretim bayt bayt aynıdır. Rakamlar scripts/olgular.py'den gelir."""
+    yillar = collections.defaultdict(list)
+    for y in v.satirlar:
+        yillar[int(y.tarih[:4])].append(y)
+    yo = v.yil_ozeti()
+    oz = O.ozet(v)
+    ortak = {'surum': VERI_SURUMU, 'olusturma': v.olusturma, 'veri_surumu': O.surum(v.olusturma)}
+    dosyalar, yil_listesi = {}, []
+    for yil in sorted(yillar):
+        yol = f'yil/{yil}.json'
+        kayitlar = [veri_kaydi(v, y) for y in yillar[yil]]
+        dosyalar[yol] = _json_bayt({'surum': VERI_SURUMU, 'yil': yil, 'kayitlar': kayitlar})
+        yil_listesi.append({'yil': yil, 'yol': yol, 'kayit': len(kayitlar), 'asil_sayi': yo[yil]['asil'], 'mukerrer': yo[yil]['muk']})
+    lis = ayar.get('lisans') or {}
+    dosyalar['ozet.json'] = _json_bayt({
+        **ortak,
+        'lisans': {'ad': lis.get('veri'), 'url': lis.get('url')} if lis else None,
+        'dipnot': DIPNOT,
+        'kaynak': RESMI_ANA,
+        'sayim': {'toplam_yayin': oz['toplam_yayin'], 'asil_sayi': oz['asil_sayi'], 'mukerrer': oz['mukerrer']},
+        'ilk': {'sayi': v.asil[0].sayi, 'tarih': v.asil[0].tarih},
+        'son': {'sayi': v.son_sayi, 'tarih': v.son.tarih},
+        'tarih_araligi': {'ilk': v.ilk_tarih, 'son': v.son_tarih},
+        'yillar': yil_listesi,
+    }, 1)
+    kayit = {e['yol']: e['kayit'] for e in yil_listesi}
+    dosyalar['manifest.json'] = _json_bayt({
+        **ortak,
+        'dosyalar': [{'yol': yol, 'bayt': len(b), 'sha256': hashlib.sha256(b).hexdigest(), 'kayit': kayit.get(yol, 0)}
+                     for yol, b in sorted(dosyalar.items())],
+    }, 1)
+    return dosyalar
+
+
+def veri_denetimi(kok, v, ayar):
+    """/veri/v1/ derleme kapıları: [(ad, geçti_mi, ayrıntı)]. Diskteki uçları manifestle, listeyle
+    (data/resmi_gazete_sayilari.json) ve scripts/olgular.py'nin rakamlarıyla karşılaştırır. Yalnızca uçlarla liste
+    arasındaki tutarlılığı sınar: mevcut kapılardan geçen her listede tutmalıdır."""
+    dizin = os.path.join(kok, *VERI_DIZINI.split('/'))
+    on = f'veri uçları (/{VERI_DIZINI}/)'
+
+    def oku(yol):
+        with open(os.path.join(dizin, *yol.split('/')), 'rb') as f:
+            return f.read()
+
+    try:
+        man = json.loads(oku('manifest.json').decode('utf-8'))
+        girdiler = man['dosyalar']
+        ok = man.get('surum') == VERI_SURUMU and isinstance(girdiler, list) and all(isinstance(g, dict) for g in girdiler)
+        ayrinti = '' if ok else f'surum={man.get("surum")!r}, dosyalar bir nesne listesi değil'
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        ok, ayrinti = False, f'{type(e).__name__}: {e}'
+    sonuc = [(f'{on}: manifest.json okunuyor (şema v{VERI_SURUMU})', ok, ayrinti)]
+    if not ok:
+        return sonuc
+    # 1. manifest ↔ diskteki dosyalar
+    kotu, listede, baytlar = [], {}, {}
+    for g in girdiler:
+        yol = g.get('yol')
+        if (not isinstance(yol, str) or not yol or yol in listede or yol == 'manifest.json' or yol.startswith('/')
+                or '\\' in yol or any(p in ('', '.', '..') for p in yol.split('/'))):
+            kotu.append(f'{yol!r}: geçersiz ya da yinelenen yol')
+            continue
+        listede[yol] = g
+        try:
+            b = oku(yol)
+        except OSError:
+            kotu.append(f'{yol}: dosya yok')
+            continue
+        baytlar[yol] = b
+        if len(b) != g.get('bayt'):
+            kotu.append(f'{yol}: {len(b)} bayt, manifestte {g.get("bayt")}')
+        elif hashlib.sha256(b).hexdigest() != g.get('sha256'):
+            kotu.append(f'{yol}: SHA-256 manifesttekiyle tutmuyor')
+    sonuc.append((f'{on}: manifestteki her dosya var, boyutu ve SHA-256\'sı tutuyor ({len(listede)} dosya)', not kotu,
+                  '; '.join(kotu[:5])))
+    disarida = []
+    for d, _, fs in os.walk(dizin):
+        for f in fs:
+            yol = os.path.relpath(os.path.join(d, f), dizin).replace(os.sep, '/')
+            if yol != 'manifest.json' and yol not in listede:
+                disarida.append(yol)
+    sonuc.append((f'{on}: manifestte olmayan dosya yok', not disarida, ', '.join(sorted(disarida)[:5])))
+    # 2. yıl dosyaları ↔ liste
+    kotu, birlesik, yil_kayit = [], [], {}
+    for yol in sorted(y for y in listede if YIL_DOSYASI.fullmatch(y)):
+        yil = int(YIL_DOSYASI.fullmatch(yol).group(1))
+        try:
+            d = json.loads(baytlar[yol].decode('utf-8'))
+            kayitlar = d['kayitlar']
+            assert isinstance(kayitlar, list) and all(isinstance(k, dict) for k in kayitlar)
+        except (KeyError, ValueError, TypeError, AssertionError) as e:
+            kotu.append(f'{yol}: okunamadı ({type(e).__name__})' if yol in baytlar else f'{yol}: dosya yok')
+            continue
+        if d.get('surum') != VERI_SURUMU or d.get('yil') != yil:
+            kotu.append(f'{yol}: surum={d.get("surum")!r}, yil={d.get("yil")!r}')
+        if len(kayitlar) != listede[yol].get('kayit'):
+            kotu.append(f'{yol}: {len(kayitlar)} kayıt, manifestte {listede[yol].get("kayit")}')
+        baska = [k.get('tarih') for k in kayitlar if str(k.get('tarih', ''))[:4] != str(yil)]
+        if baska:
+            kotu.append(f'{yol}: başka yılın tarihi {baska[:3]}')
+        yil_kayit[yol] = len(kayitlar)
+        birlesik += kayitlar
+    sonuc.append((f'{on}: yıl dosyaları okunuyor; kayıt adetleri ve yılları manifestle tutuyor ({len(yil_kayit)} yıl)', not kotu,
+                  '; '.join(kotu[:5])))
+    manifest_toplam = sum(g['kayit'] for y, g in listede.items() if YIL_DOSYASI.fullmatch(y) and isinstance(g.get('kayit'), int))
+    sonuc.append((f'{on}: yıl dosyalarındaki kayıtların toplamı liste toplamına eşit',
+                  len(birlesik) == manifest_toplam == len(v.satirlar), f'{len(birlesik)} / manifest {manifest_toplam} / liste {len(v.satirlar)}'))
+    with open(os.path.join(v.repo, 'data', 'resmi_gazete_sayilari.json'), encoding='utf-8') as f:
+        liste = json.load(f)
+    fark = next((i for i, (a, b) in enumerate(zip(birlesik, liste)) if a != b), None)
+    if fark is None and len(birlesik) != len(liste):
+        fark = min(len(birlesik), len(liste))
+    ayrinti = '' if fark is None else (f'{fark + 1}. kayıtta ayrılıyor: uçta {birlesik[fark] if fark < len(birlesik) else "yok"}, '
+                                       f'listede {liste[fark] if fark < len(liste) else "yok"}')
+    sonuc.append((f'{on}: yıl dosyaları yıl sırasıyla birleşince data/resmi_gazete_sayilari.json\'un kendisi', fark is None, ayrinti[:300]))
+    # 3. ozet.json ↔ scripts/olgular.py
+    try:
+        oz = json.loads(baytlar['ozet.json'].decode('utf-8'))
+        assert isinstance(oz, dict)
+    except (KeyError, ValueError, AssertionError) as e:
+        sonuc.append((f'{on}: ozet.json okunuyor', False, f'{type(e).__name__}: {e}'))
+        return sonuc
+    o = O.ozet(v)
+    bek = {'surum': VERI_SURUMU, 'olusturma': v.olusturma,
+           'sayim': {'toplam_yayin': o['toplam_yayin'], 'asil_sayi': o['asil_sayi'], 'mukerrer': o['mukerrer']},
+           'son': {'sayi': v.son_sayi, 'tarih': v.son.tarih}, 'tarih_araligi': {'ilk': v.ilk_tarih, 'son': v.son_tarih}}
+    kotu = [f'{k}: {oz.get(k)!r}, beklenen {b!r}' for k, b in bek.items() if oz.get(k) != b]
+    sonuc.append((f'{on}: ozet.json sayımları ve son sayı scripts/olgular.py ile aynı', not kotu, '; '.join(kotu)[:300]))
+    lis = ayar.get('lisans') or {}
+    bek_lis = {'ad': lis.get('veri'), 'url': lis.get('url')} if lis else None
+    eksik = []
+    if oz.get('lisans') != bek_lis:
+        eksik.append(f'lisans {oz.get("lisans")!r}, beklenen {bek_lis!r}')
+    if 'resmî değildir' not in str(oz.get('dipnot', '')):
+        eksik.append('dipnotta «resmî değildir» yok')
+    sonuc.append((f'{on}: ozet.json\'da lisans ve «resmî değildir» notu var', not eksik, '; '.join(eksik)))
+    yo = v.yil_ozeti()
+    bek_yillar = []
+    for yol, n in sorted(yil_kayit.items()):
+        yil = int(YIL_DOSYASI.fullmatch(yol).group(1))
+        e = yo.get(yil, {})
+        bek_yillar.append({'yil': yil, 'yol': yol, 'kayit': n, 'asil_sayi': e.get('asil'), 'mukerrer': e.get('muk')})
+    gercek = oz.get('yillar') if isinstance(oz.get('yillar'), list) else []
+    fazla = [e for e in gercek if e not in bek_yillar] + [e for e in bek_yillar if e not in gercek]
+    sonuc.append((f'{on}: ozet.json yıl listesi yıl dosyalarıyla ve yıllık özetle aynı', gercek == bek_yillar,
+                  '' if gercek == bek_yillar else str(fazla[:3])[:300]))
+    return sonuc
 
 
 # ============================================================================ derleme kapıları
@@ -700,6 +877,8 @@ def denetle(site, tam_derleme):
     sonuc.append(('katlama vektörleri (Python)', not kotu, str(kotu[:3])))
     sonuc += js_sinamalari(site, vek)
     sonuc += cikti_denetimi(site, tam_derleme)
+    if tam_derleme:
+        sonuc += veri_denetimi(site.cikti, v, site.ayar)
     return sonuc
 
 
