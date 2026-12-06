@@ -557,11 +557,17 @@ def dogrula(rows):
     yetim = [r['sayi'] for r in rows if r['mukerrer'] != '0' and int(r['sayi']) not in mset]
     if yetim:
         hatalar.append(f'asıl sayısı olmayan mükerrer: {yetim[:5]}')
-    mt = dict(mains)   # her mükerrer, asıl sayısının tarihi ile bir sonraki asıl sayının tarihi arasında olmalı
+    # Her mükerrer, asıl sayısının gününden bir sonraki asıl sayının gününden önceki güne kadar olan aralıkta olmalı
+    # (588'in 1 Mayıs 1927 tarihli mükerreri gibi asıl sayısından sonraki bir güne düşebilir). Bir sonraki asıl sayının
+    # gününe düşen bir mükerrer kabul edilmez: sitenin çözümleyicisi (scripts/olgular.py Veri.cozumleyici(),
+    # site/varliklar/bul.js) asıl sayılı bir günde yalnızca o sayının mükerrerlerini sayar, böyle bir satırı gösteremez ve
+    # derleme kapısı (site_uret.py --denetle) liste yazıldıktan sonra düşerdi. Bugüne dek böyle bir yayın görülmedi.
+    mt = dict(mains)
     sapan = [(r['sayi'], r['mukerrer'], r['tarih']) for r in rows if r['mukerrer'] != '0' and int(r['sayi']) in mt
-             and not mt[int(r['sayi'])] <= r['tarih'] <= mt.get(int(r['sayi']) + 1, '9999-12-31')]
+             and not mt[int(r['sayi'])] <= r['tarih'] < mt.get(int(r['sayi']) + 1, '9999-12-31')]
     if sapan:
-        hatalar.append(f'mükerrer tarihi, asıl sayısı ile bir sonraki asıl sayının tarihleri arasında değil: {sapan[:5]}')
+        hatalar.append('mükerrer tarihi, asıl sayısının tarihinden önce ya da bir sonraki asıl sayının tarihinde veya sonrasında '
+                       f'(sitenin çözümleyicisi bir sonraki asıl sayının gününe düşen mükerreri gösteremez): {sapan[:5]}')
     cift = [k for k, v in collections.Counter((r['sayi'], r['mukerrer']) for r in rows).items() if v > 1]
     if cift:
         hatalar.append(f'çift kayıt: {cift[:5]}')
