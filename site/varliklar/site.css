@@ -127,6 +127,21 @@ details.atif[open] summary { border-bottom: 1px solid var(--rule); }
 .yanit.uyusmaz { border-left: 4px solid var(--s2); }
 .yanit .baslik { font-weight: 600; }
 .yanit .eylemler { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+/* /denetle/ */
+.denetle-form textarea { font: 16px/1.5 var(--f-body); color: var(--ink); background: var(--bg); border: 1px solid var(--rule); border-radius: 6px;
+  padding: 10px 12px; min-height: 12em; resize: vertical; width: 100%; box-sizing: border-box; }
+.denetle-form textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.denetle-form button { min-height: 48px; padding: 8px 20px; font-size: 17px; }
+.denetim { display: flex; flex-direction: column; gap: 10px; }
+.denetim:empty { display: none; }
+.denetim .ozet { font-weight: 600; }
+ol.denetim-liste { margin: 0; padding-left: 1.6em; display: flex; flex-direction: column; gap: 14px; }
+.denetim-satir { display: flex; flex-direction: column; gap: 6px; }
+.denetim-satir .hukum { margin: 0; }
+.denetim-satir .alinti { margin: 0; padding: 4px 0 4px 12px; border-left: 3px solid var(--rule); color: var(--ink-2); font-size: 15px; overflow-wrap: anywhere; }
+.denetim-satir .satir { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+.denetim-satir .satir code { overflow-wrap: anywhere; }
+.denetim-satir .satir button { min-height: 40px; padding: 6px 12px; font-size: 14px; }
 .durum-satiri { font-size: 15px; color: var(--ink-2); }
 .tazelik { background: var(--warn-bg); color: var(--warn-ink); border: 1px solid var(--warn); border-radius: 6px; padding: 10px 12px; font-size: 15px; }
 .tazelik[hidden] { display: none; }

@@ -1,5 +1,6 @@
 /* Atıf kopyalama: her biçimin yanındaki düğme metni ve «resmî değildir» dipnotunu panoya kopyalar.
-   JavaScript yoksa bütün biçimler <details> içinde görünür ve elle seçilebilir. */
+   JavaScript yoksa bütün biçimler <details> içinde görünür ve elle seçilebilir. Tıklama belgeye bağlanır: sonradan eklenen
+   düğmeler de (/denetle/ sonuçları) çalışır; dipnot en yakın data-dipnot taşıyan kaptan gelir. */
 (function () {
   'use strict';
   function kopyala(metin, dugme) {
@@ -23,14 +24,15 @@
     }
   }
   var dugmeler = document.querySelectorAll('button.kopyala');
-  for (var i = 0; i < dugmeler.length; i++) {
-    dugmeler[i].hidden = false;
-    dugmeler[i].addEventListener('click', function (e) {
-      var d = e.currentTarget, satir = d.closest('[data-bicim]'), kod = d.parentNode.querySelector('code'), kap = d.closest('details');
-      kopyala(kod.textContent + '\n' + (kap ? kap.getAttribute('data-dipnot') : ''), d);
-      try { localStorage.setItem('rg-atif', satir.getAttribute('data-bicim') || ''); } catch (err) { /* depolama kapalı olabilir */ }
-    });
-  }
+  for (var i = 0; i < dugmeler.length; i++) dugmeler[i].hidden = false;
+  document.addEventListener('click', function (e) {
+    var d = e.target && e.target.closest ? e.target.closest('button.kopyala') : null;
+    if (!d) return;
+    var satir = d.closest('[data-bicim]'), kod = d.parentNode.querySelector('code'), kap = d.closest('[data-dipnot]');
+    kopyala(kod.textContent + '\n' + (kap ? kap.getAttribute('data-dipnot') : ''), d);
+    // yalnızca sayı sayfalarındaki biçim adı saklanır (atıf metni değil)
+    if (satir) try { localStorage.setItem('rg-atif', satir.getAttribute('data-bicim') || ''); } catch (err) { /* depolama kapalı olabilir */ }
+  });
   // son kullanılan biçimi öne çıkar
   try {
     var son = localStorage.getItem('rg-atif');

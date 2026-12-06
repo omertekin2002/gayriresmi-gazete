@@ -1,0 +1,21 @@
+[
+  {"metin": "26/9/2004 tarihli ve 5237 sayılı Türk Ceza Kanunu 12/10/2004 tarihli ve 25611 sayılı Resmî Gazete'de yayımlanmıştır.", "atif": ["12.10.2004/25611"], "sinif": ["uyusur"]},
+  {"metin": "Bu suç, 26/9/2004 tarihli ve 5237 sayılı Kanunun 81 inci maddesinde düzenlenmiştir.", "atif": []},
+  {"metin": "Yönetmelik: RG 09.11.1982/17863.", "atif": ["09.11.1982/17863"], "sinif": ["uyusur"]},
+  {"metin": "(R.G. 09.11.1982 - 17863)", "atif": ["09.11.1982/17863"], "sinif": ["uyusur"]},
+  {"metin": "13.10.1994 tarih ve 22079 sayılı Resmî Gazete'de yayımlanan Yönetmelik", "atif": ["13.10.1994/22079"], "sinif": ["uyusmaz"], "icerir": ["22080"]},
+  {"metin": "01.05.1927 tarihli ve 588 sayılı Mükerrer Resmî Gazete", "atif": ["01.05.1927/588 mükerrer"], "sinif": ["uyusur"]},
+  {"metin": "Resmî Gazete Tarihi: 10.12.2003 Sayısı: 25312", "atif": ["10.12.2003/25312"], "sinif": ["uyusur"]},
+  {"metin": "Resmî Gazete Tarihi: 12.10.2004 Resmî Gazete Sayısı: 25611", "atif": ["12.10.2004/25611"], "sinif": ["uyusur"]},
+  {"metin": "11 Teşrinievvel 1340 tarihli ve 76 sayılı Resmî Gazete", "atif": ["11.10.1340/76"], "sinif": ["uyusur"]},
+  {"metin": "28 Şubat 1340 tarihli ve 61 sayılı Ceride-i Resmiye'de ilan edilmiştir.", "atif": ["28.02.1340/61"], "sinif": ["uyusur"]},
+  {"metin": "Yönetmelik (RG 08.12.2001/24670) ile 9 Kasım 1982 tarihli ve 17863 sayılı Resmî Gazete'deki karar, RG: 09.07.2018, 30473 (2. Mükerrer) ile kaldırılmıştır.", "atif": ["08.12.2001/24670", "09.11.1982/17863", "09.07.2018/30473 M2"], "sinif": ["uyusmaz", "uyusur", "uyusur"], "icerir": ["Rakamlar yer değiştirmiş olabilir"]},
+  {"metin": "Bu Yönetmelik Resmî Gazete'de yayımlandığı tarihte yürürlüğe girer. RG", "atif": []},
+  {"metin": "(RG: 12.10.2004, 5237 sayılı Kanun)", "atif": []},
+  {"metin": "12/10/2004 tarihli\nve 25611 sayılı\nRESMÎ GAZETE", "atif": ["12.10.2004/25611"], "sinif": ["uyusur"]},
+  {"metin": "RG 09.11.1982/17864", "atif": ["09.11.1982/17864"], "sinif": ["uyusmaz"], "icerir": ["Tek hane farklı"]},
+  {"metin": "RG 01.05.1927/588 M1", "atif": ["01.05.1927/588 M1"], "sinif": ["uyusur"]},
+  {"metin": "RG 01.01.0999/5", "atif": ["01.01.0999/5"], "sinif": ["uyusmaz"], "icerir": ["01.01.0999 listenin kapsamı dışında"]},
+  {"metin": "Karar, RG 09.11.1982/17863 sayısında yayımlanmıştır.", "atif": ["09.11.1982/17863"], "sinif": ["uyusur"]},
+  {"metin": "RG 15.12.2099/99999", "atif": ["15.12.2099/99999"], "sinif": ["cozulemedi"]}
+]
