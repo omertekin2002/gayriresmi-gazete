@@ -19,7 +19,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import olgular as O  # noqa: E402
-import rgdate  # noqa: E402
 
 SITE = os.path.join(REPO, 'site')
 SABLON = os.path.join(SITE, 'sablon')
@@ -46,10 +45,7 @@ def katla(s):
     return re.sub(r'\s+', ' ', s).strip()
 
 
-def rumi_sinirlari():
-    """scripts/rgdate.py to_greg_year'ın Rumi kabul ettiği yıllar ve farkı: [ilk, son, fark]."""
-    ys = [y for y in range(1200, 1500) if rgdate.to_greg_year(y) != y]
-    return [min(ys), max(ys), rgdate.to_greg_year(min(ys)) - min(ys)]
+rumi_sinirlari = O.rumi_sinirlari
 
 
 def yayin_kisa(y):
@@ -447,17 +443,7 @@ class Site:
 
     # ------------------------------------------------------------ ana sayfa, ara, 404, son, hakkında
     def rg_veri(self):
-        v = self.v
-        c = v.cozumleyici()
-        aylar = dict(rgdate.MONTH_MAP)
-        for i, s in enumerate(O.AY_SLUG):
-            aylar.setdefault(s[:3], i + 1)
-        veri = {'bas': c['bas'], 'd': c['d'], 'x': c['x'], 'son': {'sayi': v.son_sayi, 'tarih': v.son.tarih},
-                'olusturma': v.olusturma, 'gb': v.gunluk_baslangic, 'kural': self.kural, 'onek': self.onek, 'aylar': aylar,
-                'rumi': rumi_sinirlari(),
-                'kurulus': f'İlk sayı: {O.tarih_uzun(v.ilk_tarih)} ({v.asil[0].yayin_adi}, Sayı {v.asil[0].sayi}). '
-                           f'Liste bu tarihten öncesini kapsamaz.'}
-        return veri
+        return self.v.arama_verisi(self.kural, self.onek)   # scripts/atif.py da aynı veriyi kullanır
 
     def veri_betigi(self):
         js = json.dumps(self.rg_veri(), ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
