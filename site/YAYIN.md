@@ -108,6 +108,18 @@ listesi `scripts/olgular.py` ile aynı, lisans ve «resmî değildir» notu var.
 - **Proje sayfasında bilinen sınır:** `robots.txt` alan adının kökünde olmadığı için dikkate alınmaz; sayfa başına `noindex`
   etiketleri yine çalışır. Özel alan adıyla bu sorun kalkar.
 
+## Metindeki atıfları denetle (`/denetle/`)
+
+Yapıştırılan bir metindeki (karar, yönetmelik, tez bölümü) bütün Resmî Gazete atıflarını bulur ve her birinin tarihi ile
+sayısını listeyle karşılaştırır. Yalnızca tarayıcıda çalışır: metin hiçbir yere gönderilmez, adrese, `localStorage`'a ya da
+bir isteğe yazılmaz (sayfa bunu da söyler). Çıkarıcı `site/varliklar/bul.js` `ayikla()`; Python karşılığı
+`scripts/atif.py ayikla()` ve `atif.py --metin`. Bir tarih ile sayı yalnızca bir Resmî Gazete ibaresine («Resmî Gazete»,
+«RG», «R.G.», «Ceride-i Resmiye»; ekli ya da eksiz) bağlıysa atıf sayılır: düzyazıda «<tarih> tarih(li) ve <sayı> sayılı
+[Mükerrer] Resmî Gazete», künyede «RG[:,] [Tarihi:] <tarih> [/,-] [Sayısı:] <sayı> [M<k> | (Mükerrer)]». Böylece «… tarihli
+ve 5237 sayılı Kanun» gibi kanun ve karar atıfları alınmaz. Her satır ilk yanıt kartının sınıfını (✓ uyuşuyor, ✕ uyuşmuyor)
+gösterir; tarihi de sayısı da listenin sonrasında kalan atıf «çözülemedi» sayılır. Örnekler `site/sinama/metin_ornekleri.json`;
+derleme kapısı (`js_sinamalari`) ve `tests/test_atif.py` ikisini de sınar. Sayfa site haritasındadır.
+
 Derleme kapılarından biri (JavaScript ayrıştırıcı örnekleri) `node` ister; GitHub'ın ubuntu çalıştırıcılarında var. `node`
 bulunmayan bir makinede bu kapı atlanır ve rapor bunu söyler. Aynı örnekler (`site/sinama/`) her PR'da
 `tests/test_bul.py` ile de sınanır (`.github/workflows/sinama.yml`); orada `node` yoksa sınama hata verir.
