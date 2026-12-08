@@ -1,10 +1,10 @@
 {
- "olusturma_tarihi": "2026-12-07",
- "toplam_yayin": 35456,
- "asil_sayi": 33453,
+ "olusturma_tarihi": "2026-12-08",
+ "toplam_yayin": 35457,
+ "asil_sayi": 33454,
  "mukerrer": 2003,
  "ilk": "1921-02-07 / Sayı 1",
- "son": "2026-12-07 / Sayı 33453",
+ "son": "2026-12-08 / Sayı 33454",
  "eksik_sayi_numarasi": [],
  "tarih_sirasi_ihlali": [],
  "kaynaklar_arasi_celiski": [],
@@ -31,7 +31,7 @@
   "TBMM kanun/karar kaydı (Resmî Gazete tarih ve sayısı)": 1,
   "asıl sayının tarihi": 628,
   "künyedeki haftanın günü + komşu sayılar (künyedeki gün rakamı hatalı/kırık)": 2,
-  "resmî site günlük sayfası": 10581
+  "resmî site günlük sayfası": 10582
  },
  "tahmini_tarihli_sayilar": [],
  "atif_dogrulama": {
@@ -100,6 +100,11 @@
    "tarih": "2026-12-07",
    "yeni_satir": 1,
    "son": "2026-12-07"
+  },
+  {
+   "tarih": "2026-12-08",
+   "yeni_satir": 1,
+   "son": "2026-12-08"
   }
  ],
  "mukerrer_yoklama": {
