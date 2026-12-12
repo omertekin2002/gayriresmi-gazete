@@ -1,5 +1,5 @@
 /* Gayriresmî Gazete — sitenin tek stil dosyası. Sakin, okuma odaklı bir kayıt defteri; önce telefon.
-   Renkler WCAG 2.2 AA'ya göre: --muted #666d76 (#f3f4f5 üzerinde 4,75:1), --s2 #b4532a (4,53:1). Sistem yazı tipleri: dış istek yok. */
+   Renkler WCAG 2.2 AA'ya göre: --muted #666d76 (#f3f4f5 üzerinde 4,75:1), --s2 #b4532a (4,53:1); koyu temada --s2 #dd612e (#191c1f üzerinde 4,75:1). Sistem yazı tipleri: dış istek yok. */
 :root {
   --bg: #f3f4f5; --surface: #ffffff; --ink: #15181c; --ink-2: #474d55; --muted: #666d76; --rule: #dde0e4; --rule-2: #eceef1;
   --accent: #1d5c8c; --accent-ink: #ffffff; --s1: #2a78d6; --s2: #b4532a; --warn: #b07a00; --warn-ink: #5c4000; --warn-bg: #fff4d6;
@@ -11,11 +11,11 @@
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #111315; --surface: #191c1f; --ink: #eceef0; --ink-2: #bcc1c8; --muted: #8b929a; --rule: #2d3237; --rule-2: #23272b;
-  --accent: #6ea8d8; --accent-ink: #0d1114; --s1: #3987e5; --s2: #d95926; --warn: #fab219; --warn-ink: #ffd27a; --warn-bg: #3a2f12;
+  --accent: #6ea8d8; --accent-ink: #0d1114; --s1: #3987e5; --s2: #dd612e; --warn: #fab219; --warn-ink: #ffd27a; --warn-bg: #3a2f12;
   --hl: #3b3417; --info-bg: #16222d; --ok: #4caf7a; color-scheme: dark; } }
 :root[data-theme="dark"] {
   --bg: #111315; --surface: #191c1f; --ink: #eceef0; --ink-2: #bcc1c8; --muted: #8b929a; --rule: #2d3237; --rule-2: #23272b;
-  --accent: #6ea8d8; --accent-ink: #0d1114; --s1: #3987e5; --s2: #d95926; --warn: #fab219; --warn-ink: #ffd27a; --warn-bg: #3a2f12;
+  --accent: #6ea8d8; --accent-ink: #0d1114; --s1: #3987e5; --s2: #dd612e; --warn: #fab219; --warn-ink: #ffd27a; --warn-bg: #3a2f12;
   --hl: #3b3417; --info-bg: #16222d; --ok: #4caf7a; color-scheme: dark; }
 
 * { box-sizing: border-box; }

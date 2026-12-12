@@ -69,10 +69,11 @@ KATLA_EK = ['İstanbul', 'ÂÎÛ âîû', 'Ǆ', 'ﬁ', 'a҃b', 'x   y', '﻿
 
 
 def js_kartlari(h):
-    """bul.js kartının HTML'inden sınıf, «alt» işareti, paragraf metinleri ve düğmeler (etiket, bağlantı)."""
-    m = re.match(r'<div class="yanit (alt )?([^"]*)">', h)
+    """bul.js kartının HTML'inden sınıf, «alt» işareti, paragraf metinleri (iç etiketler, ör. aria-hidden simge span'i,
+    atılır; metni kalır) ve düğmeler (etiket, bağlantı)."""
+    m = re.match(r'<div class="yanit (alt )?([^"]*)"[^>]*>', h)
     return {'alt': bool(m[1]), 'sinif': m[2].strip(),
-            'satirlar': [html.unescape(x) for x in re.findall(r'<p[^>]*>(.*?)</p>', h)],
+            'satirlar': [html.unescape(re.sub(r'<[^>]+>', '', x)) for x in re.findall(r'<p[^>]*>(.*?)</p>', h)],
             'baglantilar': [[html.unescape(e), html.unescape(u)] for u, e in re.findall(r'<a [^>]*href="([^"]*)">(.*?)</a>', h)]}
 
 
