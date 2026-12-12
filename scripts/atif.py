@@ -182,6 +182,11 @@ class Cozumleyici:
         # yılı ya da «RG tarih/sayı» numarası mevzuat numarası sayılmasın diye rakam, harf, «.», «/», «-» olamaz), 2. grup mevzuatın numarası
         self.r_mevzuat_no = _re(r'(^|[^\w./-])(?:(?:' + tarih + r') *tarih(?:li|i)?\b *,? *(?:ve +)?)?((?:\d{4} */ *)?\d+) *sayili +(?:(?!resmi\b|rg\b|gazete)[a-z]+ +){0,6}?'
                                 r'(?:kanun|khk|cbk|bkk|karar|yonetmeli[gk]|teblig|genelge)[a-z]*\b')
+        # cozumle(): etiketi önce gelen mevzuat numarası («Kanun Numarası : 5237», «KHK No: 375», «Karar Sayısı : 2004/7»; bul.js
+        # MEVZUAT_ETIKET), kanunun kabul tarihi (KABUL_TARIHI) ve Düstur'un tertip/cilt numaraları (DUSTUR) sorgudan çıkarılır
+        self.r_mevzuat_etiket = _re(r'\b(?:kanun|khk|kararname|cbk|karar|bkk|yonetmeli[gk]|teblig|genelge)(?:u|si|i)? +(?:numarasi|no|sayisi)\b *\.? *:? *'
+                                    r'((?:\d{4} */ *)?\d+)(?!\d| *[./-] *\d)')
+        self.r_kabul_tarihi = _re(r'kabul +tarihi *:? *(?:' + tarih + ')')
         self.r_tarih_ay_tam = _re(r'^(\d{1,2}) *(?:\. *)?(' + ay_re + r')[a-z]* *,? *(\d{4})\Z')
 
     # ------------------------------------------------------------------- bul.js yardımcıları
@@ -282,7 +287,16 @@ class Cozumleyici:
             if 'mevzuatNo' not in s:
                 s['mevzuat'], s['mevzuatNo'] = True, m[2].replace(' ', '')
             return m[1] + ' '
-        q = re.sub(' +', ' ', self.r_mevzuat_no.sub(mevzuat_no, q)).strip(' ')
+        def mevzuat_etiket(m):
+            if 'mevzuatNo' not in s:
+                s['mevzuat'], s['mevzuatNo'] = True, m[1].replace(' ', '')
+            return ' '
+
+        def kabul_tarihi(m):
+            s['mevzuat'] = True
+            return ' '
+        q = self.r_mevzuat_etiket.sub(mevzuat_etiket, self.r_mevzuat_no.sub(mevzuat_no, q))
+        q = re.sub(' +', ' ', _DUSTUR.sub(' ', self.r_kabul_tarihi.sub(kabul_tarihi, q))).strip(' ')
         if not q:
             return s
         t = alt = kisa = None
@@ -652,11 +666,12 @@ _A_SAYI = r'\b\d{1,6}(?!\d)'
 _A_YIL = r'(?:\d{4}|\d{2})'   # iki haneli yıl da: «12.10.04 tarihli ve 25611 sayılı Resmî Gazete»
 _A_KAPA = re.compile(r' *\)')
 _A_MUK = r"(?:\d *\.? *(?:'? *(?:inci|nci|uncu|ncu|nc|unci)\b)? *)?(?:mukerrer[a-z]*|muk\b\.?)"   # «Mük.» kısaltması da
-_A_RG = (r"(?:\bresmi *gazete[a-z]*(?:'[a-z]+)?|\br *\. *g\b\.?(?:'[a-z]+)?|\brg\b(?:'[a-z]+)?|"
+_A_RG = (r"(?:\bresmi *gazete[a-z]*(?:'[a-z]+)?|\br *\. *gazete[a-z]*(?:'[a-z]+)?|\br *\. *g\b\.?(?:'[a-z]+)?|\brg\b(?:'[a-z]+)?|"
          r"\bceride-?i? *resmiye[a-z]*(?:'[a-z]+)?)")
 _A_ISO = _re(r'^(\d{4})-(\d{1,2})-(\d{1,2})\Z')
 _A_NOKTALI = _re(r'^(\d{1,2}) *[./-] *(\d{1,2}) *[./-] *(\d{4}|\d{2})\Z')
 _MEVZUAT = _re(r'\b(kanun|kanunu|karari|kararname|khk|cbk|yonetmelik|teblig|genelge)\b')
+_DUSTUR = _re(r'(?:tertip|cilt) *\.? *:? *\d+(?!\d)')
 _SON = _re(r'^(son|en son|sonuncu|son sayi|bugun|bugunku|guncel)\Z')
 _ISO = _re(r'(\d{4})-(\d{1,2})-(\d{1,2})')
 _NOKTALI = _re(r'(\d{1,2})\s*([./-])\s*(\d{1,2})\s*\2\s*(\d{4})')

@@ -103,7 +103,9 @@
     if (!q) return s;
     if (/\b(kanun|kanunu|karari|kararname|khk|cbk|yonetmelik|teblig|genelge)\b/.test(q)) s.mevzuat = true;
     if (/^(son|en son|sonuncu|son sayi|bugun|bugunku|guncel)$/.test(q)) { s.son = true; return s; }
-    q = q.replace(MEVZUAT_NO, function (x, p, n) { if (s.mevzuatNo == null) { s.mevzuat = true; s.mevzuatNo = n.replace(/ /g, ''); } return p + ' '; }).replace(/ +/g, ' ').trim();
+    q = q.replace(MEVZUAT_NO, function (x, p, n) { if (s.mevzuatNo == null) { s.mevzuat = true; s.mevzuatNo = n.replace(/ /g, ''); } return p + ' '; })
+      .replace(MEVZUAT_ETIKET, function (x, n) { if (s.mevzuatNo == null) { s.mevzuat = true; s.mevzuatNo = n.replace(/ /g, ''); } return ' '; })
+      .replace(KABUL_TARIHI, function () { s.mevzuat = true; return ' '; }).replace(DUSTUR, ' ').replace(/ +/g, ' ').trim();
     if (!q) return s;
     var m, t = null, alt = null, kalan = q, kisa = null;
     if ((m = q.match(/(\d{4})-(\d{1,2})-(\d{1,2})/))) t = [+m[1], +m[2], +m[3]];
@@ -310,8 +312,16 @@
   // cozumle(): «[tarih tarihli ve] 5237 sayılı [Türk Ceza] Kanunu», «2004/7 sayılı Genelge»; sorgudan çıkarılır
   var MEVZUAT_NO = new RegExp('(^|[^\\w.\\/-])(?:(?:' + A_TARIH + ') *tarih(?:li|i)?\\b *,? *(?:ve +)?)?((?:\\d{4} *\\/ *)?\\d+) *sayili +(?:(?!resmi\\b|rg\\b|gazete)[a-z]+ +){0,6}?' +
     '(?:kanun|khk|cbk|bkk|karar|yonetmeli[gk]|teblig|genelge)[a-z]*\\b', 'g');
+  // cozumle(): mevzuat.gov.tr künyesindeki gibi etiketi önce gelen numara: «Kanun Numarası : 5237», «KHK No: 375», «Cumhurbaşkanlığı
+  // Kararnamesi Numarası: 1», «Karar Sayısı : 2004/7» → mevzuatın numarası. Etiket bir kanun ya da karar adı olmalı: «Resmî Gazete
+  // Sayısı: 25611» ve «Sayı : 25611» alınmaz. Kanunun kabul tarihi ile Düstur'un tertip ve cilt numaraları da sorgudan çıkarılır;
+  // bunlarda \b aranmaz: arama kutusu yapıştırılan künyenin satır sonlarını siler («5237Kabul Tarihi», «5Cilt : 43»).
+  var MEVZUAT_ETIKET = new RegExp('\\b(?:kanun|khk|kararname|cbk|karar|bkk|yonetmeli[gk]|teblig|genelge)(?:u|si|i)? +(?:numarasi|no|sayisi)\\b *\\.? *:? *' +
+    '((?:\\d{4} *\\/ *)?\\d+)(?!\\d| *[.\\/-] *\\d)', 'g');   // «Karar Sayısı: 12.10.2004» bir tarihtir, numara değil
+  var KABUL_TARIHI = new RegExp('kabul +tarihi *:? *(?:' + A_TARIH + ')', 'g');
+  var DUSTUR = /(?:tertip|cilt) *\.? *:? *\d+(?!\d)/g;
   var A_MUK = "(?:\\d *\\.? *(?:'? *(?:inci|nci|uncu|ncu|nc|unci)\\b)? *)?(?:mukerrer[a-z]*|muk\\b\\.?)";   // «Mük.» kısaltması da
-  var A_RG = "(?:\\bresmi *gazete[a-z]*(?:'[a-z]+)?|\\br *\\. *g\\b\\.?(?:'[a-z]+)?|\\brg\\b(?:'[a-z]+)?|\\bceride-?i? *resmiye[a-z]*(?:'[a-z]+)?)";
+  var A_RG = "(?:\\bresmi *gazete[a-z]*(?:'[a-z]+)?|\\br *\\. *gazete[a-z]*(?:'[a-z]+)?|\\br *\\. *g\\b\\.?(?:'[a-z]+)?|\\brg\\b(?:'[a-z]+)?|\\bceride-?i? *resmiye[a-z]*(?:'[a-z]+)?)";
   // düzyazı: «12/10/2004 tarihli ve 25611 sayılı [Mükerrer] Resmî Gazete'de» ya da «… Resmî Gazete - [2.] Mükerrer» → tarih, sayı, mükerrer
   var A_DUZ = new RegExp('(' + A_TARIH + ') *tarih(?:li|i)?\\b *,? *(?:ve +)?(' + A_SAYI + ')(?: *\\(? *(' + A_MUK + ') *\\)?)? *sayili\\b *' +
     '(?:\\(? *(' + A_MUK + ') *\\)? *)?' + A_RG + '(?: *\\( *(' + A_MUK + ') *\\)| *[-–—] *(' + A_MUK + '))?', 'g');
