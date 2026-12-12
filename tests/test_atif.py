@@ -45,6 +45,16 @@ EK_METINLER = [
     'Resmî Gazete Tarih ve Sayısı: 12.10.2004 - 25611', 'RG 9 Kasım 1982, 17863', 'RG 9 Kas 1982 17863', 'RG 112.10.2004/25611',
     '12.10.2004 tarihli ve 25611 sayılı T.C. Resmî Gazete', '12.10.2004 tarihinde 25611 sayılı Resmî Gazete', 'RG 2004-10-12/25611 M9',
     '😀 RG 09.11.1982/17863 😀 ve 12/10/2004 tarihli ve 25611 sayılı Resmî Gazete', '𝐑𝐆 09.11.1982/17863',
+    # issue #18: «RG: tarih, S. sayı», «T:», ibare önce gelen düzyazı, ayraç içinde tarih-sayı, «Mük.»
+    'RG:\n12.10.2004,\nS.\n25611', 'RG\u00a0T.\u00a012.10.2004\u00a0S.\u00a025611', 'Resmî\u00a0Gazete\u00a0(12.10.2004,\u00a025611)',
+    "RESMİ GAZETE'NİN 12.10.2004 TARİHLİ VE 25611 SAYILI NÜSHASINDA", 'resmı gazete 12.10.2004 tarih ve 25611 sayı',
+    "Resmî Gazete'nin\n1 Temmuz 2012 tarihli\nve 28340 sayılı\nnüshasında", "Resmî Gazete'de 12.10.2004 tarihli ve 25611 sayı'da yayımlanan",
+    'RG 12.10.2004, s. 25611', 'RG 12.10.2004 / ş. 25611', 'RG 12.10.2004, İ. 25611', 'RG T. 12.10.2004 S. 25611 madde 3',
+    "Resmî Gazete'de 12.10.2004 tarihli ve 5237 sayılı Sayıştay Kanunu", "Resmî Gazete'de 12.10.2004 tarihinde 5237 sayılı Kanun ile",
+    "Resmî Gazete'de 12.10.2004 tarihli ve 5237 sayılı, ", 'Resmî Gazete (12.10.2004 / 25611 sayılı Kanun)',
+    'Resmî Gazete 12.10.2004 tarihli ve 25611 sayılı Mükerrer Resmî Gazete', "Resmî Gazete'nin 12.10.2004 tarihli ve 25611 sayılı Resmî Gazete'de",
+    'RG 01.05.1927/588 Mük.', 'RG 09.07.2018/30473 2. Mük', 'RG 12.10.2004/25611 Mükellef', 'ﬁ RG: 12.10.2004, S. 25611',
+    'Resmi Gazete (12.10.2004, 25611) ve (RG: 09.11.1982, S. 17863) ile Resmî Gazete\'de 26/9/2004 tarihli ve 5237 sayılı Kanun.',
 ]
 KATLA_EK = ['İstanbul', 'ÂÎÛ âîû', 'Ǆ', 'ﬁ', 'a҃b', 'x   y', '﻿abc﻿', 'Ö', "Ankara’da 'nin"]
 
@@ -183,6 +193,42 @@ class Beklentiler(Ortak):
         self.assertTrue(A.satir(d[0]['kart'], 'https://ornek.org').startswith('→ Sayı 30473 · 09.07.2018 · https://ornek.org/sayi/30473/\n'))
         d = self.R.denetle('RG 15.12.2099/99999')[0]
         self.assertEqual((d['sonuc'], d['kart']['satirlar'][0]), ('cozulemedi', 'Sayı 99999 henüz listede yok.'))
+
+    def test_ayikla_kisaltmalar_ve_ibare_once(self):
+        # issue #18: «RG: tarih, S. sayı», ibare önce gelen düzyazı, ayraç içinde tarih-sayı, «Mük.»
+        a = lambda m: [x['atif'] for x in self.R.ayikla(m)]  # noqa: E731
+        self.assertEqual(a('(RG: 12.10.2004, S. 25611)'), ['12.10.2004/25611'])
+        self.assertEqual(a('RG T: 12.10.2004 S: 25611'), ['12.10.2004/25611'])
+        self.assertEqual(a('RG:\n12.10.2004,\nS.\n25611'), ['12.10.2004/25611'])
+        self.assertEqual(a('RG: 12.10.2004/25611 Mük.'), ['12.10.2004/25611 mükerrer'])
+        self.assertEqual(a('RG 09.07.2018/30473 2. Mük'), ['09.07.2018/30473 M2'])
+        self.assertEqual(a("RESMİ GAZETE'NİN 12.10.2004 TARİHLİ VE 25611 SAYILI NÜSHASINDA"), ['12.10.2004/25611'])
+        self.assertEqual(a("Resmî Gazete'de 12.10.2004 tarihli ve 25611 sayı'da yayımlanan"), ['12.10.2004/25611'])
+        self.assertEqual(a('Resmî Gazete 12.10.2004 tarihli ve 25611 sayılı Mükerrer Resmî Gazete'), ['12.10.2004/25611 mükerrer'])
+        # «s.» (küçük) sayfadır; «S.» yalnızca özgün metinde büyük S ise sayıdır
+        for m in ('RG 12.10.2004, s. 3', 'RG 12.10.2004, s. 25611', 'RG 12.10.2004 / ş. 25611'):
+            self.assertEqual(a(m), [], m)
+        # ibare önce gelen düzyazıda sayıdan sonra bir kanun adı, başka bir söz ya da virgül gelirse atıf alınmaz
+        for m in ("Resmî Gazete'de 26/9/2004 tarihli ve 5237 sayılı Kanun", "Resmî Gazete'de 12.10.2004 tarihli ve 5237 sayılı Sayıştay Kanunu",
+                  "Resmî Gazete'de 12.10.2004 tarihinde 5237 sayılı Kanun ile", "Resmî Gazete'de 12.10.2004 tarihli ve 5237 sayılı, ",
+                  'Resmî Gazete (12.10.2004 / 25611 sayılı Kanun)'):
+            self.assertEqual(a(m), [], m)
+        self.assertEqual(a('RG 12.10.2004/25611 Mükellef'), ['12.10.2004/25611'])   # «Mük» yalnızca ayrı bir söz olarak mükerrerdir
+        m = '5237 sayılı Kanun, (RG: 12.10.2004, S. 25611) ile yayımlandı.'
+        self.assertEqual(self.R.ayikla(m), [{'bas': 20, 'son': 44, 'metin': 'RG: 12.10.2004, S. 25611', 'atif': '12.10.2004/25611'}])
+
+    def test_denetle_bicimleri(self):
+        # /denetle/ sayfasının «tanınan biçimler» listesindeki her biçimden, listedeki tarih ve sayıyla tam olarak bir atıf çıkar
+        import site_uret as S
+        a = self.veri.asil[-2]
+        with tempfile.TemporaryDirectory(prefix='gg-bicim-') as cikti:
+            bicimler = S.Site(self.veri, A.ayarlar(), cikti, S.YEREL_KOK).denetle_bicimleri()
+        self.assertTrue(any(f', S. {a.sayi}' in b for b in bicimler))
+        for b in bicimler:
+            with self.subTest(bicim=b):
+                ds = self.R.ayikla(b)
+                self.assertEqual(len(ds), 1)
+                self.assertTrue(ds[0]['atif'].startswith(f'{O.tarih_nokta(a.tarih)}/{a.sayi}'), ds[0]['atif'])
 
     def test_kok_adres(self):
         self.assertEqual(A.kok_adres({'kok_url': None, 'depo_url': 'https://github.com/Ornek/depo-adi'}),
