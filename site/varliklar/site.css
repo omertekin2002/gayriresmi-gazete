@@ -135,6 +135,8 @@ details.atif[open] summary { border-bottom: 1px solid var(--rule); }
 .denetim { display: flex; flex-direction: column; gap: 10px; }
 .denetim:empty { display: none; }
 .denetim .ozet { font-weight: 600; }
+.denetim .ozet-satir { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.denetim .ozet-satir button { min-height: 40px; padding: 6px 12px; font-size: 14px; }
 ol.denetim-liste { margin: 0; padding-left: 1.6em; display: flex; flex-direction: column; gap: 14px; }
 .denetim-satir { display: flex; flex-direction: column; gap: 6px; }
 .denetim-satir .hukum { margin: 0; }
