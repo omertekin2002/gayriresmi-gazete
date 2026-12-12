@@ -20,5 +20,18 @@
   {"metin": "RG 15.12.2099/99999", "atif": ["15.12.2099/99999"], "sinif": ["cozulemedi"]},
   {"metin": "28 Nisan 1927 Tarihli ve 588 Sayılı Resmî Gazete - Mükerrer", "atif": ["28.04.1927/588 mükerrer"], "sinif": ["uyusmaz"], "icerir": ["1 Mayıs 1927"]},
   {"metin": "09.07.2018 Tarihli ve 30473 Sayılı Resmî Gazete - 2. Mükerrer", "atif": ["09.07.2018/30473 M2"], "sinif": ["uyusur"]},
-  {"metin": "RG 09.11.1982/17863 M5", "atif": ["09.11.1982/17863 M5"], "sinif": ["cozulemedi"], "icerir": ["5. mükerrer listede yok"]}
+  {"metin": "RG 09.11.1982/17863 M5", "atif": ["09.11.1982/17863 M5"], "sinif": ["cozulemedi"], "icerir": ["5. mükerrer listede yok"]},
+  {"metin": "(RG: 12.10.2004, S. 25611)", "atif": ["12.10.2004/25611"], "sinif": ["uyusur"]},
+  {"metin": "RG T: 12.10.2004 S: 25611", "atif": ["12.10.2004/25611"], "sinif": ["uyusur"]},
+  {"metin": "(R.G. 12.10.2004 / S. 25611)", "atif": ["12.10.2004/25611"], "sinif": ["uyusur"]},
+  {"metin": "Resmi Gazete 04.02.2011 tarih ve 27836 sayı", "atif": ["04.02.2011/27836"], "sinif": ["uyusur"]},
+  {"metin": "Resmî Gazete'nin 1 Temmuz 2012 tarihli ve 28340 sayılı nüshasında", "atif": ["01.07.2012/28340"], "sinif": ["uyusur"]},
+  {"metin": "Resmî Gazete'de 12.10.2004 tarih ve 25611 sayı ile yayımlanan", "atif": ["12.10.2004/25611"], "sinif": ["uyusur"]},
+  {"metin": "Resmî Gazete (12.10.2004, 25611)", "atif": ["12.10.2004/25611"], "sinif": ["uyusur"]},
+  {"metin": "RG: 12.10.2004/25611 Mük.", "atif": ["12.10.2004/25611 mükerrer"], "sinif": ["cozulemedi"], "icerir": ["mükerreri yok"]},
+  {"metin": "RG: 09.07.2018, S. 30473 (2. Mük.)", "atif": ["09.07.2018/30473 M2"], "sinif": ["uyusur"]},
+  {"metin": "Resmî Gazete'de 26/9/2004 tarihli ve 5237 sayılı Kanun", "atif": []},
+  {"metin": "Resmî Gazete'de yayımlanan 26/9/2004 tarihli ve 5237 sayılı Kanun", "atif": []},
+  {"metin": "RG 12.10.2004, s. 3", "atif": []},
+  {"metin": "5237 sayılı Kanun, Resmî Gazete'nin 12.10.2004 tarihli ve 25611 sayılı nüshasında yayımlanmıştır", "atif": ["12.10.2004/25611"], "sinif": ["uyusur"]}
 ]

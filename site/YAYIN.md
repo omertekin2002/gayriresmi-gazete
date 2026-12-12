@@ -115,8 +115,12 @@ sayısını listeyle karşılaştırır. Yalnızca tarayıcıda çalışır: met
 bir isteğe yazılmaz (sayfa bunu da söyler). Çıkarıcı `site/varliklar/bul.js` `ayikla()`; Python karşılığı
 `scripts/atif.py ayikla()` ve `atif.py --metin`. Bir tarih ile sayı yalnızca bir Resmî Gazete ibaresine («Resmî Gazete»,
 «RG», «R.G.», «Ceride-i Resmiye»; ekli ya da eksiz) bağlıysa atıf sayılır: düzyazıda «<tarih> tarih(li) ve <sayı> sayılı
-[Mükerrer] Resmî Gazete», künyede «RG[:,] [Tarihi:] <tarih> [/,-] [Sayısı:] <sayı> [M<k> | (Mükerrer)]». Böylece «… tarihli
-ve 5237 sayılı Kanun» gibi kanun ve karar atıfları alınmaz. Her satır ilk yanıt kartının sınıfını (✓ uyuşuyor, ✕ uyuşmuyor)
+[Mükerrer] Resmî Gazete», künyede «RG[:,] [(] [Tarihi: | T.] <tarih> [/,-] [Sayısı: | S.] <sayı> [M<k> | (Mükerrer) | Mük.]»
+(ör. «RG: 12.10.2004, S. 25611», «Resmî Gazete (12.10.2004, 25611)»), ibare önce gelen düzyazıda «Resmî Gazete'nin <tarih>
+tarih(li) ve <sayı> sayı(lı) nüshasında». «S.» yalnızca büyük harfle «sayı» okunur; küçük «s.» sayfadır. İbare önce gelen
+düzyazıda sayıdan sonra yalnızca «nüsha…», «sayısında», «ile», «'de yayımlanan», kapanış noktalaması, metnin sonu ya da başka
+bir ibare gelebilir. Böylece «… tarihli ve 5237 sayılı Kanun» gibi kanun ve karar atıfları alınmaz. Atıf bulunamazsa sayfa
+tanınan biçimleri listedeki gerçek bir sayıyla gösterir (`site_uret.py` `denetle_bicimleri()`). Her satır ilk yanıt kartının sınıfını (✓ uyuşuyor, ✕ uyuşmuyor)
 gösterir; tarihi de sayısı da listenin sonrasında kalan ya da istediği mükerrer listede bulunmayan atıf «çözülemedi» sayılır. Örnekler `site/sinama/metin_ornekleri.json`;
 derleme kapısı (`js_sinamalari`) ve `tests/test_atif.py` ikisini de sınar. Sayfa site haritasındadır.
 
