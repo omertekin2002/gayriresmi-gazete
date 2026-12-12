@@ -920,13 +920,16 @@ def js_sinamalari(site, vek):
         q = bek.pop('q')
         if 'ilk_baglanti' in bek:
             hedef = bek['ilk_baglanti'].replace('{son}', str(site.v.son_sayi))
-            if s['href'] != site.u(hedef):
+            if s['href'] != (hedef if hedef.startswith('https://') else site.u(hedef)):
                 kotu.append((q, 'bağlantı', s['href'], hedef))
         if 'kart_sayisi' in bek and s['n'] != bek['kart_sayisi']:
             kotu.append((q, 'kart', s['n'], bek['kart_sayisi']))
         for parca in bek.get('icerir', []):
             if parca not in s['html']:
                 kotu.append((q, 'içermiyor', parca))
+        for parca in bek.get('icermez', []):
+            if parca in s['html']:
+                kotu.append((q, 'içeriyor', parca))
         if 'sinif' in bek and f'yanit {bek["sinif"]}' not in s['html']:
             kotu.append((q, 'sınıf', bek['sinif']))
     kotu_m = []

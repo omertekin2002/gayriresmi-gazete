@@ -74,6 +74,8 @@
     if (!q) return s;
     if (/\b(kanun|kanunu|karari|kararname|khk|cbk|yonetmelik|teblig|genelge)\b/.test(q)) s.mevzuat = true;
     if (/^(son|en son|sonuncu|son sayi|bugun|bugunku|guncel)$/.test(q)) { s.son = true; return s; }
+    q = q.replace(MEVZUAT_NO, function (x, p, n) { if (s.mevzuatNo == null) { s.mevzuat = true; s.mevzuatNo = n.replace(/ /g, ''); } return p + ' '; }).replace(/ +/g, ' ').trim();
+    if (!q) return s;
     var m, t = null, alt = null, kalan = q;
     if ((m = q.match(/(\d{4})-(\d{1,2})-(\d{1,2})/))) t = [+m[1], +m[2], +m[3]];
     else if ((m = q.match(/(\d{1,2})\s*([.\/-])\s*(\d{1,2})\s*\2\s*(\d{4})/))) {
@@ -205,8 +207,9 @@
     return kart('', '<p class="baslik">' + (ay ? AY[ay - 1] + ' ' : '') + y + ' yılı</p><p>O yılın bütün sayıları, ay ay.</p>',
       [[(ay ? AY[ay - 1] + ' ' : '') + y + ' listesi', yol('/yil/' + y + '/') + (ay ? '#' + AY_SLUG[ay - 1] : '')]]);
   }
-  function yardimKarti(mevzuat) {
-    return kart('', (mevzuat ? '<p class="baslik">Kanun ya da karar numarasıyla arama henüz yok.</p><p>Resmî Gazete\'nin tarihini ya da sayısını yazın; kanun metinleri için mevzuat.gov.tr.</p>'
+  function yardimKarti(mevzuat, no) {
+    return kart('', (no ? '<p class="baslik">' + no + ' bir kanun ya da karar numarası gibi görünüyor, Resmî Gazete sayısı değil.</p>' : '') +
+      (mevzuat ? '<p' + (no ? '>' : ' class="baslik">') + 'Kanun ya da karar numarasıyla arama henüz yok.</p><p>Resmî Gazete\'nin tarihini ya da sayısını yazın; kanun metinleri için mevzuat.gov.tr.</p>'
       : '<p class="baslik">Bunu çözemedik.</p>') + '<p>Örnek biçimler: bir sayı numarası, «gün ay yıl» ya da «gg.aa.yyyy» biçiminde bir tarih, «tarih/sayı» biçiminde bir atıf, «numara M1» biçiminde bir mükerrer.</p>',
       mevzuat ? [['mevzuat.gov.tr', 'https://www.mevzuat.gov.tr/']] : [['Yıllar', yol('/yil/')]]);
   }
@@ -229,7 +232,7 @@
       out.push(a);
     }
     if (s.gecersiz) out.unshift(kart('uyusmaz', '<p class="baslik">Böyle bir tarih yok.</p>', []));
-    if (s.mevzuat) out.push(yardimKarti(true));
+    if (s.mevzuat) out.push(yardimKarti(true, s.mevzuatNo));
     if (!out.length) out.push(yardimKarti(false));
     return out;
   }
@@ -247,6 +250,9 @@
   var A_TARIH = '\\b(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2} *\\. *\\d{1,2} *\\. *\\d{4}|\\d{1,2} */ *\\d{1,2} */ *\\d{4}|\\d{1,2} *- *\\d{1,2} *- *\\d{4}|' +
     '\\d{1,2} *(?:\\. *)?(?:' + AY_RE + ')[a-z]* *,? *\\d{4})(?!\\d)';
   var A_SAYI = '\\b\\d{1,6}(?!\\d)';
+  // cozumle(): «[tarih tarihli ve] 5237 sayılı [Türk Ceza] Kanunu», «2004/7 sayılı Genelge»; sorgudan çıkarılır
+  var MEVZUAT_NO = new RegExp('(^|[^\\w.\\/-])(?:(?:' + A_TARIH + ') *tarih(?:li|i)?\\b *,? *(?:ve +)?)?((?:\\d{4} *\\/ *)?\\d+) *sayili +(?:(?!resmi\\b|rg\\b|gazete)[a-z]+ +){0,6}?' +
+    '(?:kanun|khk|cbk|bkk|karar|yonetmeli[gk]|teblig|genelge)[a-z]*\\b', 'g');
   var A_MUK = "(?:\\d *\\.? *(?:'? *(?:inci|nci|uncu|ncu|nc|unci)\\b)? *)?(?:mukerrer[a-z]*|muk\\b\\.?)";   // «Mük.» kısaltması da
   var A_RG = "(?:\\bresmi *gazete[a-z]*(?:'[a-z]+)?|\\br *\\. *g\\b\\.?(?:'[a-z]+)?|\\brg\\b(?:'[a-z]+)?|\\bceride-?i? *resmiye[a-z]*(?:'[a-z]+)?)";
   // düzyazı: «12/10/2004 tarihli ve 25611 sayılı [Mükerrer] Resmî Gazete'de» ya da «… Resmî Gazete - [2.] Mükerrer» → tarih, sayı, mükerrer
