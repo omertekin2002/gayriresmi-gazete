@@ -58,5 +58,17 @@
   {"q": "5237 sayılı Resmî Gazete", "kart_sayisi": 1, "ilk_baglanti": "/sayi/5237/"},
   {"q": "5237 sayılı", "kart_sayisi": 1, "ilk_baglanti": "/sayi/5237/"},
   {"q": "5237", "kart_sayisi": 1, "ilk_baglanti": "/sayi/5237/"},
-  {"q": "5237 sayılı Resmî Gazete'de yayımlanan Kanun", "ilk_baglanti": "/sayi/5237/", "not": "«sayılı»dan sonra Resmî Gazete gelirse numara Resmî Gazete'nindir"}
+  {"q": "5237 sayılı Resmî Gazete'de yayımlanan Kanun", "ilk_baglanti": "/sayi/5237/", "not": "«sayılı»dan sonra Resmî Gazete gelirse numara Resmî Gazete'nindir"},
+  {"q": "RG 09.11.82/17863", "sinif": "uyusur", "ilk_baglanti": "/sayi/17863/", "icerir": ["82 yılı 1982 olarak okundu."], "icermez": ["/sayi/9/", "1921"], "not": "iki haneli yıl (issue #29)"},
+  {"q": "9.11.82 tarihli ve 17863 sayılı Resmî Gazete", "sinif": "uyusur", "ilk_baglanti": "/sayi/17863/", "icerir": ["82 yılı 1982 olarak okundu."], "icermez": ["/sayi/9/"]},
+  {"q": "12.10.04 tarih ve 25611 sayılı", "sinif": "uyusur", "ilk_baglanti": "/sayi/25611/", "icerir": ["04 yılı 2004 olarak okundu."], "icermez": ["/sayi/12/"]},
+  {"q": "R.G. 12/10/04-25611", "sinif": "uyusur", "ilk_baglanti": "/sayi/25611/", "icerir": ["Ay/gün olarak okunursa"], "icermez": ["/sayi/12/"]},
+  {"q": "1.5.27/588", "sinif": "uyusur", "ilk_baglanti": "/sayi/588/#m1", "icerir": ["27 yılı 1927 olarak okundu."], "icermez": ["/sayi/1/"], "not": "asıl sayısından başka günde yayımlanan mükerrer (issue #6) iki haneli yılla da"},
+  {"q": "RG 09.11.82/17864", "sinif": "uyusmaz", "ilk_baglanti": "/sayi/17864/", "icerir": ["09.11.1982 tarihli sayı → 17863", "Tek hane farklı: yazım hatası olabilir.", "82 yılı 1982 olarak okundu."]},
+  {"q": "15.07.21", "kart_sayisi": 2, "ilk_baglanti": "/sayi/31542/", "icerir": ["21 yılı 2021 olarak okundu; 1921 olarak da okunabilir.", "15 Temmuz 1921", "21 yılı 1921 olarak okundu; 2021 olarak da okunabilir."], "icermez": ["/sayi/15/"], "not": "iki okuma da kapsamda, numara yok: ikisi de gösterilir"},
+  {"q": "RG 15.07.21/31542", "kart_sayisi": 1, "sinif": "uyusur", "ilk_baglanti": "/sayi/31542/", "icerir": ["1921 okuması 31542 sayısıyla uyuşmuyor"]},
+  {"q": "RG 15.07.21/123", "sinif": "uyusmaz", "ilk_baglanti": "/sayi/123/", "icerir": ["21 yılı 1921 ve 2021 olarak denendi", "15.07.1921 tarihinde yayım yok."], "not": "iki okuma da numarayla uyuşmuyor: numaranın tarihine yakın olanla karşılaştırılır"},
+  {"q": "12.10.04", "kart_sayisi": 1, "ilk_baglanti": "/sayi/25611/", "icerir": ["04 yılı 2004 olarak okundu."], "icermez": ["/sayi/12/", "Sayı 12 ·"]},
+  {"q": "26/9/04 tarihli ve 5237 sayılı Türk Ceza Kanunu", "kart_sayisi": 1, "ilk_baglanti": "https://www.mevzuat.gov.tr/", "icermez": ["/sayi/26/", "/sayi/5237/", "uyuşmuyor"]},
+  {"q": "5/3/90", "ilk_baglanti": "/sayi/20452/", "icerir": ["Ay/gün olarak okunursa", "90 yılı 1990 olarak okundu."]}
 ]
