@@ -162,14 +162,24 @@ class Cozumleyici:
         ay_re = '|'.join(sorted(V['aylar'], key=len, reverse=True))
         self.r_tarih_ay = _re(r'(\d{1,2})\s*(?:\.\s*)?(' + ay_re + r')[a-z]*\s*,?\s*(\d{4})')
         self.r_ay = _re(r'^(?:(' + ay_re + r')[a-z]*\s+(\d{4})|(\d{1,2})\s*[./]\s*(\d{4}))\Z')
-        # ayikla() desenleri (bul.js A_TARIH, A_DUZ, A_KUNYE); katlı metinde boşluklar tek ' ' olduğundan \s kullanılmaz
+        # ayikla() desenleri (bul.js A_TARIH, A_DUZ, A_KUNYE, A_ONCE); katlı metinde boşluklar tek ' ' olduğundan \s kullanılmaz
         tarih = (r'\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2} *\. *\d{1,2} *\. *\d{4}|\d{1,2} */ *\d{1,2} */ *\d{4}|\d{1,2} *- *\d{1,2} *- *\d{4}|'
                  r'\d{1,2} *(?:\. *)?(?:' + ay_re + r')[a-z]* *,? *\d{4})(?!\d)')
         self.r_duz = _re('(' + tarih + r') *tarih(?:li|i)?\b *,? *(?:ve +)?(' + _A_SAYI + r')(?: *\(? *(' + _A_MUK + r') *\)?)? *sayili\b *'
                          r'(?:\(? *(' + _A_MUK + r') *\)? *)?' + _A_RG + r'(?: *\( *(' + _A_MUK + r') *\)| *[-–—] *(' + _A_MUK + r'))?')
-        self.r_kunye = _re(_A_RG + r' *[:,]? *(?:tarihi? *(?:ve *sayisi)? *:? *)?(' + tarih + r') *(?:[,/;-] *)*(?:' + _A_RG + ' *)?'
-                           r'(?:(?:sayisi|sayi|no) *\.? *:? *)?(' + _A_SAYI + r')(?: *-? *m *([1-9])\b| *\(? *(' + _A_MUK + r') *\)?)?'
+        # künye: 1. grup ibareden «S» etiketine kadarki kısım; «S.»/«S:» yalnızca özgün metinde büyük S ise sayıdır (ayikla())
+        self.r_kunye = _re('(' + _A_RG + r' *[:,]? *(?:\( *)?(?:(?:tarihi? *(?:ve *sayisi)?|\bt *[.:]) *:? *)?(' + tarih + r') *(?:[,/;-] *)*'
+                           r'(?:' + _A_RG + ' *)?)'
+                           r'(?:(?:sayisi|sayi|no) *\.? *:? *|\b(s) *[.:] *)?(' + _A_SAYI + r')(?: *-? *m *([1-9])\b| *\(? *(' + _A_MUK + r') *\)?)?'
                            r'(?! *(?:sayili\b|numara|nolu|no\b|kanun|\.? *(?:madde|fikra|bent)))')
+        # ibare önce: «Resmî Gazete'nin <tarih> tarihli ve <sayı> sayılı nüshasında»; sayıdan sonra yalnızca izin verilen sözler
+        self.r_once = _re(_A_RG + r' *,? *(' + tarih + r') *tarih(?:li|i|inde)?\b *,? *(?:ve +)?(' + _A_SAYI + r')(?: *\(? *(' + _A_MUK
+                          + r') *\)?)? *sayi(?:li)?\b(?: *\(? *(' + _A_MUK + r') *\)?)?'
+                          r"(?= *(?:nusha|sayisi|sayid[ae]\b|ile\b|' *d[ae] +yayimlan|[.;!?)\]»\"”]|\Z)| *" + _A_RG + ')')
+        # cozumle(): «[<tarih> tarihli ve] 5237 sayılı [Türk Ceza] Kanunu», «2004/7 sayılı Genelge» → 1. grup önceki karakter (tarihin
+        # yılı ya da «RG tarih/sayı» numarası mevzuat numarası sayılmasın diye rakam, harf, «.», «/», «-» olamaz), 2. grup mevzuatın numarası
+        self.r_mevzuat_no = _re(r'(^|[^\w./-])(?:(?:' + tarih + r') *tarih(?:li|i)?\b *,? *(?:ve +)?)?((?:\d{4} */ *)?\d+) *sayili +(?:(?!resmi\b|rg\b|gazete)[a-z]+ +){0,6}?'
+                                r'(?:kanun|khk|cbk|bkk|karar|yonetmeli[gk]|teblig|genelge)[a-z]*\b')
         self.r_tarih_ay_tam = _re(r'^(\d{1,2}) *(?:\. *)?(' + ay_re + r')[a-z]* *,? *(\d{4})\Z')
 
     # ------------------------------------------------------------------- bul.js yardımcıları
@@ -228,6 +238,15 @@ class Cozumleyici:
             s['mevzuat'] = True
         if _SON.search(q):
             s['son'] = True
+            return s
+
+        # «5237 sayılı Kanun» numarası ve ona ait tarih Resmî Gazete'nin sayısı ya da tarihi değildir: sorgudan çıkarılır
+        def mevzuat_no(m):
+            if 'mevzuatNo' not in s:
+                s['mevzuat'], s['mevzuatNo'] = True, m[2].replace(' ', '')
+            return m[1] + ' '
+        q = re.sub(' +', ' ', self.r_mevzuat_no.sub(mevzuat_no, q)).strip(' ')
+        if not q:
             return s
         t = alt = None
         kalan = q
@@ -441,12 +460,13 @@ class Cozumleyici:
         return _kart('yil', '', [f'{on}{y} yılı', 'O yılın bütün sayıları, ay ay.'],
                      [[f'{on}{y} listesi', self.yol(f'/yil/{y}/') + (f'#{O.AY_SLUG[ay - 1]}' if ay else '')]], yil=y, ay=ay)
 
-    def yardim_karti(self, mevzuat):
+    def yardim_karti(self, mevzuat, no=None):
         ornek = ('Örnek biçimler: bir sayı numarası, «gün ay yıl» ya da «gg.aa.yyyy» biçiminde bir tarih, «tarih/sayı» '
                  'biçiminde bir atıf, «numara M1» biçiminde bir mükerrer.')
         if mevzuat:
-            return _kart('yardim', '', ['Kanun ya da karar numarasıyla arama henüz yok.',
-                                        "Resmî Gazete'nin tarihini ya da sayısını yazın; kanun metinleri için mevzuat.gov.tr.", ornek],
+            ust = [f'{no} bir kanun ya da karar numarası gibi görünüyor, Resmî Gazete sayısı değil.'] if no else []
+            return _kart('yardim', '', ust + ['Kanun ya da karar numarasıyla arama henüz yok.',
+                                              "Resmî Gazete'nin tarihini ya da sayısını yazın; kanun metinleri için mevzuat.gov.tr.", ornek],
                          [['mevzuat.gov.tr', 'https://www.mevzuat.gov.tr/']])
         return _kart('yardim', '', ['Bunu çözemedik.', ornek], [['Yıllar', self.yol('/yil/')]])
 
@@ -478,7 +498,7 @@ class Cozumleyici:
         if s.get('gecersiz'):
             out.insert(0, _kart('gecersiz', 'uyusmaz', ['Böyle bir tarih yok.'], []))
         if s.get('mevzuat'):
-            out.append(self.yardim_karti(True))
+            out.append(self.yardim_karti(True, s.get('mevzuatNo')))
         if not out:
             out.append(self.yardim_karti(False))
         return out
@@ -501,15 +521,23 @@ class Cozumleyici:
                 ix.append(i)
         f = ''.join(f)
         bul = []
-        for desen, gt, gs, gm, gk in ((self.r_duz, 1, 2, (3, 4, 5, 6), 0), (self.r_kunye, 1, 2, (4,), 3)):
+        # (desen, tarih, sayı, mükerrer grupları, M<k> grubu, «S» etiketi grubu (varsa 1. grup ibareden etikete kadarki kısımdır))
+        for desen, gt, gs, gm, gk, ge in ((self.r_duz, 1, 2, (3, 4, 5, 6), 0, 0), (self.r_kunye, 2, 4, (6,), 5, 3),
+                                          (self.r_once, 1, 2, (3, 4), 0, 0)):
             for m in desen.finditer(f):
+                if ge and m[ge] and s[ix[m.start() + len(m[1])]] != 'S':
+                    continue   # küçük «s.» sayfadır, sayı değil
                 muk = next((m[g] for g in gm if m[g]), '')
                 if gk and m[gk]:
                     muk = 'M' + m[gk]
                 elif muk:
                     muk = 'M' + muk[0] if muk[0] in '0123456789' else 'mükerrer'
                 y, ay, gun = self.tarih_parcalari(m[gt])
-                bul.append({'i': m.start(), 'j': m.end(),
+                # ayraç açan atıf kapanış ayracını da alır: «Resmî Gazete (12.10.2004, 25611)»; atıftan önce açılmış ayraç alınmaz
+                uc, ac = m.end(), m[0].count('(') - m[0].count(')')
+                while ac > 0 and (kp := _A_KAPA.match(f, uc)):
+                    uc, ac = kp.end(), ac - 1
+                bul.append({'i': m.start(), 'j': uc,
                             'atif': f'{gun:02d}.{ay:02d}.{y}/{int(m[gs])}' + (f' {muk}' if muk else '')})
         bul.sort(key=lambda b: (b['i'], -b['j']))
         out, son = [], -1
@@ -547,7 +575,8 @@ class Cozumleyici:
 
 # ayikla(): katlı metinde (harf_katla) sayı, mükerrer işareti ve Resmî Gazete ibaresi
 _A_SAYI = r'\b\d{1,6}(?!\d)'
-_A_MUK = r"(?:\d *\.? *(?:'? *(?:inci|nci|uncu|ncu|nc|unci)\b)? *)?mukerrer[a-z]*"
+_A_KAPA = re.compile(r' *\)')
+_A_MUK = r"(?:\d *\.? *(?:'? *(?:inci|nci|uncu|ncu|nc|unci)\b)? *)?(?:mukerrer[a-z]*|muk\b\.?)"   # «Mük.» kısaltması da
 _A_RG = (r"(?:\bresmi *gazete[a-z]*(?:'[a-z]+)?|\br *\. *g\b\.?(?:'[a-z]+)?|\brg\b(?:'[a-z]+)?|"
          r"\bceride-?i? *resmiye[a-z]*(?:'[a-z]+)?)")
 _A_ISO = _re(r'^(\d{4})-(\d{1,2})-(\d{1,2})\Z')

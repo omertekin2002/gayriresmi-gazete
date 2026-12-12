@@ -520,8 +520,9 @@ class Site:
         v = self.v
         a = v.asil[-2]
         t, n = O.tarih_nokta(a.tarih), a.sayi
-        return [f'{t} tarihli ve {n} sayılı Resmî Gazete', f'RG {t}/{n}', f'R.G. {t} - {n}', f'Resmî Gazete Tarihi: {t} Sayısı: {n}',
-                f'RG {t}/{n} M1', f'{t} tarihli ve {n} sayılı Mükerrer Resmî Gazete']
+        return [f'{t} tarihli ve {n} sayılı Resmî Gazete', f"Resmî Gazete'nin {t} tarihli ve {n} sayılı nüshası", f'RG {t}/{n}',
+                f'RG: {t}, S. {n}', f'R.G. {t} - {n}', f'Resmî Gazete Tarihi: {t} Sayısı: {n}', f'RG {t}/{n} M1',
+                f'RG {t}/{n} Mük.', f'{t} tarihli ve {n} sayılı Mükerrer Resmî Gazete']
 
     def denetle_sayfasi(self):
         govde = self.sablon_govde('denetle.html', dipnot=h(DIPNOT),
@@ -904,8 +905,10 @@ def js_sinamalari(site, vek):
         betik = ("const fs=require('fs');const kur=require(process.argv[1]);const V=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));"
                  "const O=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));const R=kur(V);"
                  "const out=O.ornek.map(q=>{const k=R.yanitlar(q);return {n:k.length,href:k.length?k[0].href:null,html:k.map(x=>x.html).join('')};});"
-                 "const den=O.metin.map(m=>R.denetle(m).map(d=>({atif:d.atif,sonuc:d.sonuc,html:d.kart.html})));"
-                 "process.stdout.write(JSON.stringify({out:out,katla:O.katla.map(R.katla),denetle:den}));")
+                 "const ds=O.metin.map(m=>R.denetle(m));"
+                 "const den=ds.map(x=>x.map(d=>({atif:d.atif,sonuc:d.sonuc,metin:d.metin,html:d.kart.html})));"
+                 "const isa=O.metin.map((m,i)=>R.isaretle(m,ds[i]));"
+                 "process.stdout.write(JSON.stringify({out:out,katla:O.katla.map(R.katla),denetle:den,isaretle:isa}));")
         r = subprocess.run([node, '-e', betik, os.path.join(VARLIK, 'bul.js'), vy, oy], capture_output=True, text=True)
     if r.returncode:
         return [('ayrıştırıcı örnekleri (JavaScript) çalıştı', False, r.stderr[-400:])]
@@ -917,13 +920,16 @@ def js_sinamalari(site, vek):
         q = bek.pop('q')
         if 'ilk_baglanti' in bek:
             hedef = bek['ilk_baglanti'].replace('{son}', str(site.v.son_sayi))
-            if s['href'] != site.u(hedef):
+            if s['href'] != (hedef if hedef.startswith('https://') else site.u(hedef)):
                 kotu.append((q, 'bağlantı', s['href'], hedef))
         if 'kart_sayisi' in bek and s['n'] != bek['kart_sayisi']:
             kotu.append((q, 'kart', s['n'], bek['kart_sayisi']))
         for parca in bek.get('icerir', []):
             if parca not in s['html']:
                 kotu.append((q, 'içermiyor', parca))
+        for parca in bek.get('icermez', []):
+            if parca in s['html']:
+                kotu.append((q, 'içeriyor', parca))
         if 'sinif' in bek and f'yanit {bek["sinif"]}' not in s['html']:
             kotu.append((q, 'sınıf', bek['sinif']))
     kotu_m = []
@@ -934,11 +940,98 @@ def js_sinamalari(site, vek):
         elif 'sinif' in o and siniflar != o['sinif']:
             kotu_m.append((o['metin'][:40], 'sınıf', siniflar, o['sinif']))
         kotu_m += [(o['metin'][:40], 'içermiyor', p) for p in o.get('icerir', []) if p not in h_]
+        if 'alinti' in o and [d['metin'] for d in ds] != o['alinti']:
+            kotu_m.append((o['metin'][:40], 'alıntı', [d['metin'] for d in ds], o['alinti']))
         if 'undefined' in h_:
             kotu_m.append((o['metin'][:40], 'undefined'))
+    kotu_i = [(o['metin'][:40], h) for o, ds, i in zip(metinler, js['denetle'], js['isaretle']) for h in isaret_denetimi(o['metin'], ds, i)]
+    kartlar = [(o['q'], s['html']) for o, s in zip(ornek, js['out'])] + [(o['metin'][:40], d['html']) for o, ds in zip(metinler, js['denetle'])
+                                                                       for d in ds]
+    kotu_e = [(ad, x) for ad, h_ in kartlar for x in kart_denetimi(h_)]
     return [('katlama vektörleri (JavaScript)', not kotu_k, str(kotu_k[:3])),
             (f'ayrıştırıcı örnekleri (JavaScript, {len(ornek)} örnek)', not kotu, str(kotu[:4])),
-            (f'metin örnekleri (JavaScript, {len(metinler)} metin, {sum(len(o["atif"]) for o in metinler)} atıf)', not kotu_m, str(kotu_m[:4]))]
+            (f'metin örnekleri (JavaScript, {len(metinler)} metin, {sum(len(o["atif"]) for o in metinler)} atıf)', not kotu_m, str(kotu_m[:4])),
+            (f'işaretli metin (JavaScript isaretle(), {len(metinler)} metin)', not kotu_i, str(kotu_i[:4])),
+            (f'yanıt kartları erişilebilir: adlandırılmış grup, simgeler aria-hidden (JavaScript, {len(kartlar)} yanıt)', not kotu_e,
+             str(kotu_e[:4]))]
+
+
+KART_AC = re.compile(r'<div class="yanit[ "][^>]*>')
+GIZLI_SIMGE = re.compile(r'<span aria-hidden="true">[^<]*</span>')
+SONUC_SIMGELERI = '✓✕'
+
+
+def kart_denetimi(h):
+    """bul.js yanıt kartlarının (yanitlar(); /denetle/ de aynı kartları gösterir) erişilebilirliği: her kart bir grup
+    (role="group"; sayfada adını başlık paragraflarından alır, bul.js adlandir()) ve en az bir başlık paragrafı taşır; sonuç
+    simgeleri (✓ ✕) yalnızca aria-hidden="true" bir span içinde durur: ekran okuyucu «onay işareti» demez, sonucu sözcükler
+    söyler. Sorunları döndürür."""
+    sorun = []
+    aciklar = [m.start() for m in KART_AC.finditer(h)]
+    for i, bas in enumerate(aciklar):
+        parca = h[bas:aciklar[i + 1] if i + 1 < len(aciklar) else len(h)]
+        ac = KART_AC.match(parca).group(0)
+        if 'role="group"' not in ac:
+            sorun.append(('grup değil', ac))
+        if 'class="baslik"' not in parca:
+            sorun.append(('başlıksız kart', parca[:80]))
+    cip = [c for c in GIZLI_SIMGE.sub('', h) if c in SONUC_SIMGELERI]
+    if cip:
+        sorun.append(('aria-hidden dışında simge', ''.join(cip)))
+    return sorun
+
+
+CANLI = re.compile(r'<([a-zA-Z][\w-]*)\b[^>]*?\s(?:aria-live="(?:polite|assertive)"|role="(?:status|alert|log)")[^>]*>')
+ETIKET = re.compile(r'<(/?)([a-zA-Z][\w-]*)\b[^>]*?(/?)>')
+BOS_ETIKETLER = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'}
+
+
+def canli_bolge_denetimi(s):
+    """Bir HTML sayfasında en çok bir canlı bölge (aria-live ya da role="status|alert|log") olur ve canlı bölgede bağlantı ya da
+    düğme durmaz: ekran okuyucu bölgeye yazılan her şeyi okur; kartlar oraya değil, kısa özetler oraya yazılır (bul.js duyur()).
+    <script> içi sayılmaz. Sorunları döndürür."""
+    s = re.sub(r'<(script|style)\b.*?</\1>', ' ', s, flags=re.S)
+    bolgeler = list(CANLI.finditer(s))
+    sorun = [f'{len(bolgeler)} canlı bölge'] if len(bolgeler) > 1 else []
+    for m in bolgeler:
+        ad, derinlik = m.group(1).lower(), 1
+        for e in ETIKET.finditer(s, m.end()):
+            kapa, ic = e.group(1), e.group(2).lower()
+            if ic == ad and not e.group(3) and ad not in BOS_ETIKETLER:
+                derinlik += -1 if kapa else 1
+                if not derinlik:
+                    break
+            elif not kapa and ic in ('a', 'button'):
+                sorun.append(f'canlı bölgede <{ic}>: {m.group(0)}')
+                break
+    return sorun
+
+
+ISARET = re.compile(r'<a class="isaret ([a-z]+)" id="isaret-(\d+)" href="#atif-(\d+)">(.*?)'
+                    r'<span class="isaret-simge" aria-hidden="true">([^<]*)</span><span class="gizli">([^<]*)</span></a>', re.S)
+ISARET_SIMGE = {'uyusur': ('✓', 'uyuşuyor'), 'uyusmaz': ('✕', 'uyuşmuyor'), 'cozulemedi': ('?', 'çözülemedi')}
+
+
+def isaret_denetimi(metin, ds, h):
+    """/denetle/ işaretli metni (bul.js isaretle()): her atıf için sırasıyla bir işaret (sınıfı satırın sonucu, kimliği ve
+    bağlantısı satır numarası, içi alıntının kendisi, sonucu simge ve yazıyla); işaretler çıkarılınca geriye özgün metnin
+    kaçırılmış hâli kalır: metinden gelen hiçbir «<» ya da «>» HTML olarak yorumlanmaz. Sorunları döndürür."""
+    sorun, isaretler = [], ISARET.findall(h)
+    if len(isaretler) != len(ds):
+        return [f'{len(isaretler)} işaret, {len(ds)} atıf']
+    for n, ((sinif, i, j, ic, simge, yazi), d) in enumerate(zip(isaretler, ds), 1):
+        if sinif != d['sonuc'] or i != j or int(i) != n:
+            sorun.append(('işaret', n, sinif, i, j))
+        if html.unescape(ic) != d['metin'] or '<' in ic or '>' in ic:
+            sorun.append(('işaret içi', n, ic))
+        if (simge, yazi) != (ISARET_SIMGE[sinif][0], f' ({n}. atıf: {ISARET_SIMGE[sinif][1]})'):
+            sorun.append(('sonuç yazısı', n, simge, yazi))
+    duz = ISARET.sub(lambda m: m[4], h)
+    if '<' in duz or '>' in duz:
+        sorun.append(('kaçırılmamış', duz[:60]))
+    elif html.unescape(duz) != metin:
+        sorun.append(('metin değişti', duz[:60]))
+    return sorun
 
 
 ATTR = re.compile(r'(?:href|src)="([^"]*)"')
@@ -953,7 +1046,7 @@ def cikti_denetimi(site, tam):
         for f in fs:
             if f.endswith('.html'):
                 htmller.append(os.path.join(d, f))
-    basliksiz, og_kotu, yasak, dipnotsuz = [], [], [], []
+    basliksiz, og_kotu, yasak, dipnotsuz, canli = [], [], [], [], []
     baglantilar = collections.defaultdict(set)
     for tam_yol in htmller:
         s = _metin(tam_yol)
@@ -968,6 +1061,7 @@ def cikti_denetimi(site, tam):
             dipnotsuz.append(tam_yol)
         temiz = re.sub(r'<span class="veri">.*?</span>', ' ', s, flags=re.S)
         temiz = re.sub(r'<script\b.*?</script>', ' ', temiz, flags=re.S)
+        canli += [(os.path.relpath(tam_yol, kok), x) for x in canli_bolge_denetimi(temiz)]
         for r in YASAK_SOZLER:
             mm = re.search(r, temiz, re.I)
             if mm:
@@ -982,6 +1076,7 @@ def cikti_denetimi(site, tam):
     sonuc.append(('og:title başlıkla aynı', not og_kotu, str(og_kotu[:3])))
     sonuc.append(('her atıf dipnotunda «resmî değildir»', not dipnotsuz, str(dipnotsuz[:3])))
     sonuc.append(('yazım kuralları: çıktıda «bugün», «tahmin», «kesin», «doğrulanmış» yok', not yasak, str(yasak[:5])))
+    sonuc.append(('erişilebilirlik: sayfa başına en çok bir canlı bölge, içinde bağlantı ya da düğme yok', not canli, str(canli[:3])))
     if tam:
         kirik, capasiz = [], []
         idler = {}

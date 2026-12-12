@@ -1,7 +1,7 @@
 """scripts/atif.py: arama kutusunun (site/varliklar/bul.js) Python karşılığı.
 
 1. Python yanitlar() site/sinama/bul_ornekleri.json örneklerinin beklentilerini karşılar (ilk_baglanti, kart_sayisi, sinif,
-   icerir); katla() site/sinama/katlama.json vektörlerini geçer. Bunlar node istemez.
+   icerir, icermez); katla() site/sinama/katlama.json vektörlerini geçer. Bunlar node istemez.
 2. Aynı örnekler ve aşağıdaki ek girdiler için Python ile bul.js birebir aynı sonucu verir: cozumle() aynı sözlüğü, yanitlar()
    aynı sayıda kartı aynı sırayla (sınıf, paragraf metinleri, düğme etiketleri ve bağlantıları). bul.js, gerçek listenin
    çözümleyici verisiyle (olgular.Veri.arama_verisi(), sitedeki rg-veri) `node` ile çalıştırılır. `node` yoksa bu kısım
@@ -32,6 +32,12 @@ EK_GIRDILER = [
     '29.10.2002/24921', '29.10.2002/24921 M1', '09.07.2018/30473 M3', '09.07.2018/30473 M9', '30473 m1 m2',
     'RG 09.11.1982/17863', 'RG 09.11.1982 /17863', 'Resmî  Gazete’nin 9 Kasım 1982 tarihli',
     'RG 17863 sayılı 09.11.1982 tarihli', '5/3/1990/20452', '1/13/1990', '13/1/1990', '31/12/1999', '12/31/1999',
+    # issue #23: mevzuat numaraları
+    '375 sayılı Kanun Hükmünde Kararname', '1 sayılı Cumhurbaşkanlığı Kararnamesi', '2004/7 sayılı Genelge', '5237 SAYILI TÜRK CEZA KANUNU',
+    '1 Ekim 2004 tarihli ve 5237 sayılı Kanunla', '5237 sayılı Kanun 17863', '5237 sayılı Kanun ve 7034 sayılı Kanun', '5237 sayılı 2. Mükerrer',
+    '5237 sayılı Kanun 31.02.2001', '5237 sayılı Kanun RG 09.07.2018/30473 M2', '5237 sayılı Kanun 1982', 'son 5237 sayılı Kanun',
+    '5237 sayılı Mükerrer Resmî Gazete', '2019/12 sayılı Cumhurbaşkanlığı Genelgesi', 'RG 12.10.2004/25611 sayılı Kanun',
+    '12/10/2004 tarihli ve 25611 sayılı Resmî Gazete ile 5237 sayılı Kanun',
 ]
 # Metin denetimi (ayikla, denetle) için ek girdiler: Unicode boşluklar, satır sonları, İ/ı, ekler, ayrık yazılmış işaretler,
 # astral karakterler (JavaScript yerleri UTF-16 birimiyle sayar: onlarda yalnızca alıntılar karşılaştırılır).
@@ -45,15 +51,29 @@ EK_METINLER = [
     'Resmî Gazete Tarih ve Sayısı: 12.10.2004 - 25611', 'RG 9 Kasım 1982, 17863', 'RG 9 Kas 1982 17863', 'RG 112.10.2004/25611',
     '12.10.2004 tarihli ve 25611 sayılı T.C. Resmî Gazete', '12.10.2004 tarihinde 25611 sayılı Resmî Gazete', 'RG 2004-10-12/25611 M9',
     '😀 RG 09.11.1982/17863 😀 ve 12/10/2004 tarihli ve 25611 sayılı Resmî Gazete', '𝐑𝐆 09.11.1982/17863',
+    # issue #18: «RG: tarih, S. sayı», «T:», ibare önce gelen düzyazı, ayraç içinde tarih-sayı, «Mük.»
+    'RG:\n12.10.2004,\nS.\n25611', 'RG\u00a0T.\u00a012.10.2004\u00a0S.\u00a025611', 'Resmî\u00a0Gazete\u00a0(12.10.2004,\u00a025611)',
+    "RESMİ GAZETE'NİN 12.10.2004 TARİHLİ VE 25611 SAYILI NÜSHASINDA", 'resmı gazete 12.10.2004 tarih ve 25611 sayı',
+    "Resmî Gazete'nin\n1 Temmuz 2012 tarihli\nve 28340 sayılı\nnüshasında", "Resmî Gazete'de 12.10.2004 tarihli ve 25611 sayı'da yayımlanan",
+    'RG 12.10.2004, s. 25611', 'RG 12.10.2004 / ş. 25611', 'RG 12.10.2004, İ. 25611', 'RG T. 12.10.2004 S. 25611 madde 3',
+    "Resmî Gazete'de 12.10.2004 tarihli ve 5237 sayılı Sayıştay Kanunu", "Resmî Gazete'de 12.10.2004 tarihinde 5237 sayılı Kanun ile",
+    "Resmî Gazete'de 12.10.2004 tarihli ve 5237 sayılı, ", 'Resmî Gazete (12.10.2004 / 25611 sayılı Kanun)',
+    'Resmî Gazete 12.10.2004 tarihli ve 25611 sayılı Mükerrer Resmî Gazete', "Resmî Gazete'nin 12.10.2004 tarihli ve 25611 sayılı Resmî Gazete'de",
+    'RG 01.05.1927/588 Mük.', 'RG 09.07.2018/30473 2. Mük', 'RG 12.10.2004/25611 Mükellef', 'ﬁ RG: 12.10.2004, S. 25611',
+    'Resmi Gazete (12.10.2004, 25611) ve (RG: 09.11.1982, S. 17863) ile Resmî Gazete\'de 26/9/2004 tarihli ve 5237 sayılı Kanun.',
+    # issue #21: ayraç açan atıf kapanış ayracını da alır; atıftan önce açılan ayraç alınmaz
+    'Resmî Gazete (12.10.2004, 25611 (Mükerrer))', 'Resmî Gazete ( 12.10.2004 , 25611 \n)', 'RG (12.10.2004, 25611 M1) )',
+    'RG (12.10.2004/25611', 'RG 12.10.2004/25611)', 'Resmî Gazete (( 12.10.2004, 25611))', '😀 Resmî Gazete (12.10.2004, 25611)',
 ]
 KATLA_EK = ['İstanbul', 'ÂÎÛ âîû', 'Ǆ', 'ﬁ', 'a҃b', 'x   y', '﻿abc﻿', 'Ö', "Ankara’da 'nin"]
 
 
 def js_kartlari(h):
-    """bul.js kartının HTML'inden sınıf, «alt» işareti, paragraf metinleri ve düğmeler (etiket, bağlantı)."""
-    m = re.match(r'<div class="yanit (alt )?([^"]*)">', h)
+    """bul.js kartının HTML'inden sınıf, «alt» işareti, paragraf metinleri (iç etiketler, ör. aria-hidden simge span'i,
+    atılır; metni kalır) ve düğmeler (etiket, bağlantı)."""
+    m = re.match(r'<div class="yanit (alt )?([^"]*)"[^>]*>', h)
     return {'alt': bool(m[1]), 'sinif': m[2].strip(),
-            'satirlar': [html.unescape(x) for x in re.findall(r'<p[^>]*>(.*?)</p>', h)],
+            'satirlar': [html.unescape(re.sub(r'<[^>]+>', '', x)) for x in re.findall(r'<p[^>]*>(.*?)</p>', h)],
             'baglantilar': [[html.unescape(e), html.unescape(u)] for u, e in re.findall(r'<a [^>]*href="([^"]*)">(.*?)</a>', h)]}
 
 
@@ -99,6 +119,10 @@ class Beklentiler(Ortak):
                 metin = '\n'.join(x for y in ys for x in y['satirlar'] + [e for e, _ in y['baglantilar']])
                 for parca in o.get('icerir', []):
                     self.assertIn(parca, metin)
+                # icermez: kartların metninde de bağlantılarında da geçmemeli
+                tum = '\n'.join([metin] + [u for y in ys for _, u in y['baglantilar']])
+                for parca in o.get('icermez', []):
+                    self.assertNotIn(parca, tum)
 
     def test_kabul_ornekleri(self):
         # issue #14'ün kabul ölçütlerindeki üç atıf
@@ -118,7 +142,8 @@ class Beklentiler(Ortak):
         self.assertEqual(tur('1982'), ['yil', 'sayi'])
         self.assertEqual(tur('5/3/1990'), ['tarih', 'tarih'])
         self.assertTrue(self.R.yanitlar('5/3/1990')[1]['alt'])
-        self.assertEqual(tur('7034 sayılı Kanun'), ['sayi', 'yardim'])
+        self.assertEqual(tur('7034 sayılı Kanun'), ['yardim'])
+        self.assertEqual(tur('kanun 5237'), ['sayi', 'yardim'])   # «sayılı» ile bağlanmamış numara Resmî Gazete sayısı olarak kalır
         self.assertEqual(tur('zzz'), ['yardim'])
         self.assertEqual(self.R.yanitlar('RG 09.11.1982/17864')[0]['notlar'], ['Tek hane farklı: yazım hatası olabilir.'])
         self.assertEqual(self.R.yanitlar('9 Kasım 1982 Pazartesi')[0]['notlar'],
@@ -138,6 +163,43 @@ class Beklentiler(Ortak):
         self.assertEqual(self.R.cozumle('01.01.0999/5'), {'ham': '01.01.0999/5', 'tarih': '0999-01-01', 'n': 5})
         self.assertEqual(self.R.cozumle('17863 mükerrer'), {'ham': '17863 mükerrer', 'k': 1, 'kSirasiz': True, 'n': 17863})
 
+    def test_mevzuat_numarasi(self):
+        # issue #23: «sayılı» + kanun/karar sözüyle etiketlenen numara (ve ona ait tarih) Resmî Gazete'nin sayısı ya da tarihi değildir
+        c = self.R.cozumle
+        self.assertEqual(c('5237 sayılı Kanun'), {'ham': '5237 sayılı Kanun', 'mevzuat': True, 'mevzuatNo': '5237'})
+        self.assertEqual(c('26/9/2004 tarihli ve 5237 sayılı Türk Ceza Kanunu'),
+                         {'ham': '26/9/2004 tarihli ve 5237 sayılı Türk Ceza Kanunu', 'mevzuat': True, 'mevzuatNo': '5237'})
+        self.assertEqual(c('5237 sayılı Kanun, RG 12.10.2004/25611'),
+                         {'ham': '5237 sayılı Kanun, RG 12.10.2004/25611', 'mevzuat': True, 'mevzuatNo': '5237', 'tarih': '2004-10-12', 'n': 25611})
+        for q, no in (('1200 sayılı TBMM Kararı', '1200'), ('375 sayılı Kanun Hükmünde Kararname', '375'), ('1 sayılı Cumhurbaşkanlığı Kararnamesi', '1'),
+                      ('703 sayılı KHK', '703'), ('2 sayılı CBK', '2'), ('2004/7 sayılı Genelge', '2004/7'), ('5 sayılı Tebliğ', '5'),
+                      ('2012 / 3305 sayılı Bakanlar Kurulu Kararı', '2012/3305'), ('7 sayılı Yönetmeliği', '7'),
+                      ('1 Ekim 2004 tarihli ve 5237 sayılı Kanunla', '5237'), ('5237 SAYILI TÜRK CEZA KANUNU', '5237')):
+            with self.subTest(q=q):
+                s = c(q)
+                self.assertEqual(s.get('mevzuatNo'), no)
+                self.assertNotIn('tarih', s)
+                self.assertEqual([y['tur'] for y in self.R.yanitlar(q)], ['yardim'])
+        # Resmî Gazete'nin numarası olarak kalanlar: kanun sözü yok, «sayılı»dan sonra Resmî Gazete gelir ya da numara «sayılı» ile bağlı değil
+        for q in ('5237', 'RG 5237', '5237 sayılı', '5237 sayılı Resmî Gazete', "5237 sayılı Resmî Gazete'de yayımlanan Kanun",
+                  '5237 sayılı Mükerrer Resmî Gazete', 'Kanun 5237', '5237 sayılı 2. Mükerrer'):
+            with self.subTest(q=q):
+                s = c(q)
+                self.assertNotIn('mevzuatNo', s)
+                self.assertEqual(s['n'], 5237)
+        # tarihin yılı ya da «RG tarih/sayı» numarası mevzuat numarasının parçası sayılmaz
+        y = self.R.yanitlar('RG 12.10.2004/25611 sayılı Kanun')
+        self.assertEqual([(x['tur'], x['sinif'], x['href']) for x in y],
+                         [('eslesme', 'uyusur', '/sayi/25611/'), ('yardim', '', 'https://www.mevzuat.gov.tr/')])
+        self.assertEqual(c('2012/3305 sayılı BKK ile 7034 sayılı Kanun'),
+                         {'ham': '2012/3305 sayılı BKK ile 7034 sayılı Kanun', 'mevzuat': True, 'mevzuatNo': '2012/3305'})
+        y = self.R.yanitlar('5237 sayılı Kanun')[0]
+        self.assertEqual((y['tur'], y['href'], y['satirlar'][0]),
+                         ('yardim', 'https://www.mevzuat.gov.tr/', '5237 bir kanun ya da karar numarası gibi görünüyor, Resmî Gazete sayısı değil.'))
+        y = self.R.yanitlar("26.09.2004 tarihli ve 5237 sayılı Türk Ceza Kanunu 12.10.2004 tarihli ve 25611 sayılı Resmî Gazete'de yayımlandı")
+        self.assertEqual([(x['tur'], x['sinif'], x['href']) for x in y],
+                         [('eslesme', 'uyusur', '/sayi/25611/'), ('yardim', '', 'https://www.mevzuat.gov.tr/')])
+
     def test_metin_ornekleri(self):
         # site/sinama/metin_ornekleri.json: her metnin atıfları (sırasıyla) ve sonuçları (site_uret.js_sinamalari ile aynı)
         self.assertGreaterEqual(len(self.metinler), 15)
@@ -150,6 +212,8 @@ class Beklentiler(Ortak):
                 metin = '\n'.join(x for d in ds for x in d['kart']['satirlar'] + [e for e, _ in d['kart']['baglantilar']])
                 for parca in o.get('icerir', []):
                     self.assertIn(parca, metin)
+                if 'alinti' in o:
+                    self.assertEqual([d['metin'] for d in ds], o['alinti'])
                 for d in ds:
                     self.assertEqual(o['metin'][d['bas']:d['son']], d['metin'])
                     if d['kopya']:
@@ -183,6 +247,55 @@ class Beklentiler(Ortak):
         self.assertTrue(A.satir(d[0]['kart'], 'https://ornek.org').startswith('→ Sayı 30473 · 09.07.2018 · https://ornek.org/sayi/30473/\n'))
         d = self.R.denetle('RG 15.12.2099/99999')[0]
         self.assertEqual((d['sonuc'], d['kart']['satirlar'][0]), ('cozulemedi', 'Sayı 99999 henüz listede yok.'))
+
+    def test_ayikla_kisaltmalar_ve_ibare_once(self):
+        # issue #18: «RG: tarih, S. sayı», ibare önce gelen düzyazı, ayraç içinde tarih-sayı, «Mük.»
+        a = lambda m: [x['atif'] for x in self.R.ayikla(m)]  # noqa: E731
+        self.assertEqual(a('(RG: 12.10.2004, S. 25611)'), ['12.10.2004/25611'])
+        self.assertEqual(a('RG T: 12.10.2004 S: 25611'), ['12.10.2004/25611'])
+        self.assertEqual(a('RG:\n12.10.2004,\nS.\n25611'), ['12.10.2004/25611'])
+        self.assertEqual(a('RG: 12.10.2004/25611 Mük.'), ['12.10.2004/25611 mükerrer'])
+        self.assertEqual(a('RG 09.07.2018/30473 2. Mük'), ['09.07.2018/30473 M2'])
+        self.assertEqual(a("RESMİ GAZETE'NİN 12.10.2004 TARİHLİ VE 25611 SAYILI NÜSHASINDA"), ['12.10.2004/25611'])
+        self.assertEqual(a("Resmî Gazete'de 12.10.2004 tarihli ve 25611 sayı'da yayımlanan"), ['12.10.2004/25611'])
+        self.assertEqual(a('Resmî Gazete 12.10.2004 tarihli ve 25611 sayılı Mükerrer Resmî Gazete'), ['12.10.2004/25611 mükerrer'])
+        # «s.» (küçük) sayfadır; «S.» yalnızca özgün metinde büyük S ise sayıdır
+        for m in ('RG 12.10.2004, s. 3', 'RG 12.10.2004, s. 25611', 'RG 12.10.2004 / ş. 25611'):
+            self.assertEqual(a(m), [], m)
+        # ibare önce gelen düzyazıda sayıdan sonra bir kanun adı, başka bir söz ya da virgül gelirse atıf alınmaz
+        for m in ("Resmî Gazete'de 26/9/2004 tarihli ve 5237 sayılı Kanun", "Resmî Gazete'de 12.10.2004 tarihli ve 5237 sayılı Sayıştay Kanunu",
+                  "Resmî Gazete'de 12.10.2004 tarihinde 5237 sayılı Kanun ile", "Resmî Gazete'de 12.10.2004 tarihli ve 5237 sayılı, ",
+                  'Resmî Gazete (12.10.2004 / 25611 sayılı Kanun)'):
+            self.assertEqual(a(m), [], m)
+        self.assertEqual(a('RG 12.10.2004/25611 Mükellef'), ['12.10.2004/25611'])   # «Mük» yalnızca ayrı bir söz olarak mükerrerdir
+        m = '5237 sayılı Kanun, (RG: 12.10.2004, S. 25611) ile yayımlandı.'
+        self.assertEqual(self.R.ayikla(m), [{'bas': 20, 'son': 44, 'metin': 'RG: 12.10.2004, S. 25611', 'atif': '12.10.2004/25611'}])
+
+    def test_ayikla_kapanis_ayraci(self):
+        # issue #21: atıf bir ayraç açtıysa alıntı (ve işaret) kapanış ayracıyla biter; atıftan önce açılmış ayraç alınmaz
+        q = lambda m: [x['metin'] for x in self.R.ayikla(m)]  # noqa: E731
+        self.assertEqual(q('Resmî Gazete (12.10.2004, 25611).'), ['Resmî Gazete (12.10.2004, 25611)'])
+        self.assertEqual(q('Resmî Gazete ( 12.10.2004 , 25611\n) ile'), ['Resmî Gazete ( 12.10.2004 , 25611\n)'])
+        self.assertEqual(q('Resmî Gazete (12.10.2004, 25611 (Mükerrer)) ile'), ['Resmî Gazete (12.10.2004, 25611 (Mükerrer))'])
+        self.assertEqual(q('RG: 09.07.2018, 30473 (2. Mükerrer))'), ['RG: 09.07.2018, 30473 (2. Mükerrer)'])
+        self.assertEqual(q('(bkz. RG 09.11.1982/17863)'), ['RG 09.11.1982/17863'])
+        self.assertEqual(q('RG 12.10.2004/25611)'), ['RG 12.10.2004/25611'])
+        self.assertEqual(q('RG (12.10.2004/25611 sonra)'), ['RG (12.10.2004/25611'])   # kapanış ayracı hemen gelmezse alınmaz
+        # hangi atıfların bulunduğu ve nasıl çözüldüğü değişmez
+        self.assertEqual([x['atif'] for x in self.R.ayikla('Resmî Gazete (12.10.2004, 25611 (Mükerrer))')], ['12.10.2004/25611 mükerrer'])
+
+    def test_denetle_bicimleri(self):
+        # /denetle/ sayfasının «tanınan biçimler» listesindeki her biçimden, listedeki tarih ve sayıyla tam olarak bir atıf çıkar
+        import site_uret as S
+        a = self.veri.asil[-2]
+        with tempfile.TemporaryDirectory(prefix='gg-bicim-') as cikti:
+            bicimler = S.Site(self.veri, A.ayarlar(), cikti, S.YEREL_KOK).denetle_bicimleri()
+        self.assertTrue(any(f', S. {a.sayi}' in b for b in bicimler))
+        for b in bicimler:
+            with self.subTest(bicim=b):
+                ds = self.R.ayikla(b)
+                self.assertEqual(len(ds), 1)
+                self.assertTrue(ds[0]['atif'].startswith(f'{O.tarih_nokta(a.tarih)}/{a.sayi}'), ds[0]['atif'])
 
     def test_kok_adres(self):
         self.assertEqual(A.kok_adres({'kok_url': None, 'depo_url': 'https://github.com/Ornek/depo-adi'}),
@@ -333,6 +446,15 @@ class KomutSatiri(unittest.TestCase):
         for d in out_crlf:
             self.assertEqual(crlf[d['bas']:d['son']], d['metin'])
         self.assertEqual(self.calistir('--metin', os.devnull).strip(), 'Metinde Resmî Gazete atfı bulunamadı.')
+        # issue #21: ayraçlı künyenin alıntısı kapanış ayracıyla biter
+        self.assertTrue(self.calistir_girdi('Resmî Gazete (12.10.2004, 25612).\n').startswith(
+            '» «Resmî Gazete (12.10.2004, 25612)» → 12.10.2004/25612 · uyuşmuyor'))
+
+    def calistir_girdi(self, metin):
+        r = subprocess.run([sys.executable, '-B', ATIF, '--metin', '-'], input=metin, capture_output=True, text=True, timeout=120,
+                           cwd=ortak.DEPO, env={**os.environ, 'PYTHONPATH': ortak.ALT_SUREC_PYTHONPATH})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
 
     def test_ice_alma_veri_okumaz(self):
         # atif.py'yi içeri almak siteyi üretmez, listeyi okumaz, ağa çıkmaz

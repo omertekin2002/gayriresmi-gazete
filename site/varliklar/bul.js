@@ -74,6 +74,8 @@
     if (!q) return s;
     if (/\b(kanun|kanunu|karari|kararname|khk|cbk|yonetmelik|teblig|genelge)\b/.test(q)) s.mevzuat = true;
     if (/^(son|en son|sonuncu|son sayi|bugun|bugunku|guncel)$/.test(q)) { s.son = true; return s; }
+    q = q.replace(MEVZUAT_NO, function (x, p, n) { if (s.mevzuatNo == null) { s.mevzuat = true; s.mevzuatNo = n.replace(/ /g, ''); } return p + ' '; }).replace(/ +/g, ' ').trim();
+    if (!q) return s;
     var m, t = null, alt = null, kalan = q;
     if ((m = q.match(/(\d{4})-(\d{1,2})-(\d{1,2})/))) t = [+m[1], +m[2], +m[3]];
     else if ((m = q.match(/(\d{1,2})\s*([.\/-])\s*(\d{1,2})\s*\2\s*(\d{4})/))) {
@@ -108,8 +110,11 @@
   }
 
   // ------------------------------------------------------------ yanıt kartları
+  // Her kart adlandırılmış bir gruptur (role="group"; adını sayfaya yerleştirilirken başlık paragraflarından alır, adlandir()).
+  // Sonuç simgeleri (✓ ✕) aria-hidden'dır: sonucu başlığın kendi sözcükleri söyler, renk de tek başına taşımaz.
+  function simge(c) { return '<span aria-hidden="true">' + c + '</span> '; }
   function kart(sinif, govde, eylemler) {
-    var h = '<div class="yanit ' + (sinif || '') + '">' + govde;
+    var h = '<div class="yanit ' + (sinif || '') + '" role="group">' + govde;
     if (eylemler && eylemler.length) h += '<div class="eylemler">' + eylemler.map(function (e, i) {
       return '<a class="dugme' + (i ? '' : ' ana') + '" href="' + esc(e[1]) + '">' + esc(e[0]) + '</a>'; }).join('') + '</div>';
     return { html: h + '</div>', href: eylemler && eylemler.length ? eylemler[0][1] : null, sinif: sinif || '' };
@@ -171,7 +176,7 @@
         sec = bu[0][1];
         if (bu.length > 1) not = '<p>Sıra yazılmamış; bu tarihte bu numaranın ' + bu.length + ' mükerreri var, ilki açılıyor.</p>';
       }
-      if (sec) return kart('uyusur', '<p class="baslik">✓ Tarih ile sayı uyuşuyor</p><p>Sayı ' + n + ' · ' + mukAd(t, sec) + ' · ' + gunlu(t) + '</p><p>' +
+      if (sec) return kart('uyusur', '<p class="baslik">' + simge('✓') + 'Tarih ile sayı uyuşuyor</p><p>Sayı ' + n + ' · ' + mukAd(t, sec) + ' · ' + gunlu(t) + '</p><p>' +
         aileMetni(n, nb.muk) + '</p><p>Asıl sayı ' + n + ' başka bir günde yayımlandı: ' + gunlu(nb.tarih) + '.</p>' + not,
         [[n + ' ' + mukAd(t, sec) + ' sayfasını aç', sayiUrl(n, sec)]]);
     }
@@ -182,7 +187,7 @@
         if (k && k > b.muk) not = '<p>Bu numaranın ' + (b.muk ? b.muk + ' mükerreri var; ' + k + '. mükerrer listede yok.' : 'mükerreri yok.') + '</p>';
         else if (s.kSirasiz && b.muk > 1) not = '<p>Sıra yazılmamış; bu numaranın ' + b.muk + ' mükerreri var, ilki açılıyor.</p>';
         var h = k && k <= b.muk ? k : 0;
-        return kart('uyusur', '<p class="baslik">✓ Tarih ile sayı uyuşuyor</p><p>Sayı ' + n + (h ? ' · ' + mukAd(t, h) : '') + ' · ' + gunlu(t) + '</p><p>' +
+        return kart('uyusur', '<p class="baslik">' + simge('✓') + 'Tarih ile sayı uyuşuyor</p><p>Sayı ' + n + (h ? ' · ' + mukAd(t, h) : '') + ' · ' + gunlu(t) + '</p><p>' +
           aileMetni(n, b.muk) + '</p>' + not, [[n + (h ? ' ' + mukAd(t, h) : '') + ' sayfasını aç', sayiUrl(n, h)]]);
       }
     }
@@ -197,7 +202,7 @@
     } else if (b.tur === 'yok') { satirlar.push(nokta(t) + ' tarihinde yayım yok.'); eylem.push(['Bu günün sayfası', yol('/tarih/' + t + '/')]); }
     else if (b.tur === 'istisna') satirlar.push(nokta(t) + ' tarihinde yalnız ' + b.liste[0][0] + ' numaralı sayının mükerreri yayımlandı.');
     else satirlar.push(nokta(t) + ' listenin kapsamı dışında.');
-    return kart('uyusmaz', '<p class="baslik">✕ Tarih ile sayı uyuşmuyor</p>' + satirlar.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join(''), eylem);
+    return kart('uyusmaz', '<p class="baslik">' + simge('✕') + 'Tarih ile sayı uyuşmuyor</p>' + satirlar.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join(''), eylem);
   }
   function yilKarti(y, ay) {
     var ilk = +V.bas.slice(0, 4), son = +V.son.tarih.slice(0, 4);
@@ -205,8 +210,9 @@
     return kart('', '<p class="baslik">' + (ay ? AY[ay - 1] + ' ' : '') + y + ' yılı</p><p>O yılın bütün sayıları, ay ay.</p>',
       [[(ay ? AY[ay - 1] + ' ' : '') + y + ' listesi', yol('/yil/' + y + '/') + (ay ? '#' + AY_SLUG[ay - 1] : '')]]);
   }
-  function yardimKarti(mevzuat) {
-    return kart('', (mevzuat ? '<p class="baslik">Kanun ya da karar numarasıyla arama henüz yok.</p><p>Resmî Gazete\'nin tarihini ya da sayısını yazın; kanun metinleri için mevzuat.gov.tr.</p>'
+  function yardimKarti(mevzuat, no) {
+    return kart('', (no ? '<p class="baslik">' + no + ' bir kanun ya da karar numarası gibi görünüyor, Resmî Gazete sayısı değil.</p>' : '') +
+      (mevzuat ? '<p' + (no ? '>' : ' class="baslik">') + 'Kanun ya da karar numarasıyla arama henüz yok.</p><p>Resmî Gazete\'nin tarihini ya da sayısını yazın; kanun metinleri için mevzuat.gov.tr.</p>'
       : '<p class="baslik">Bunu çözemedik.</p>') + '<p>Örnek biçimler: bir sayı numarası, «gün ay yıl» ya da «gg.aa.yyyy» biçiminde bir tarih, «tarih/sayı» biçiminde bir atıf, «numara M1» biçiminde bir mükerrer.</p>',
       mevzuat ? [['mevzuat.gov.tr', 'https://www.mevzuat.gov.tr/']] : [['Yıllar', yol('/yil/')]]);
   }
@@ -229,7 +235,7 @@
       out.push(a);
     }
     if (s.gecersiz) out.unshift(kart('uyusmaz', '<p class="baslik">Böyle bir tarih yok.</p>', []));
-    if (s.mevzuat) out.push(yardimKarti(true));
+    if (s.mevzuat) out.push(yardimKarti(true, s.mevzuatNo));
     if (!out.length) out.push(yardimKarti(false));
     return out;
   }
@@ -247,15 +253,26 @@
   var A_TARIH = '\\b(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2} *\\. *\\d{1,2} *\\. *\\d{4}|\\d{1,2} */ *\\d{1,2} */ *\\d{4}|\\d{1,2} *- *\\d{1,2} *- *\\d{4}|' +
     '\\d{1,2} *(?:\\. *)?(?:' + AY_RE + ')[a-z]* *,? *\\d{4})(?!\\d)';
   var A_SAYI = '\\b\\d{1,6}(?!\\d)';
-  var A_MUK = "(?:\\d *\\.? *(?:'? *(?:inci|nci|uncu|ncu|nc|unci)\\b)? *)?mukerrer[a-z]*";
+  // cozumle(): «[tarih tarihli ve] 5237 sayılı [Türk Ceza] Kanunu», «2004/7 sayılı Genelge»; sorgudan çıkarılır
+  var MEVZUAT_NO = new RegExp('(^|[^\\w.\\/-])(?:(?:' + A_TARIH + ') *tarih(?:li|i)?\\b *,? *(?:ve +)?)?((?:\\d{4} *\\/ *)?\\d+) *sayili +(?:(?!resmi\\b|rg\\b|gazete)[a-z]+ +){0,6}?' +
+    '(?:kanun|khk|cbk|bkk|karar|yonetmeli[gk]|teblig|genelge)[a-z]*\\b', 'g');
+  var A_MUK = "(?:\\d *\\.? *(?:'? *(?:inci|nci|uncu|ncu|nc|unci)\\b)? *)?(?:mukerrer[a-z]*|muk\\b\\.?)";   // «Mük.» kısaltması da
   var A_RG = "(?:\\bresmi *gazete[a-z]*(?:'[a-z]+)?|\\br *\\. *g\\b\\.?(?:'[a-z]+)?|\\brg\\b(?:'[a-z]+)?|\\bceride-?i? *resmiye[a-z]*(?:'[a-z]+)?)";
   // düzyazı: «12/10/2004 tarihli ve 25611 sayılı [Mükerrer] Resmî Gazete'de» ya da «… Resmî Gazete - [2.] Mükerrer» → tarih, sayı, mükerrer
   var A_DUZ = new RegExp('(' + A_TARIH + ') *tarih(?:li|i)?\\b *,? *(?:ve +)?(' + A_SAYI + ')(?: *\\(? *(' + A_MUK + ') *\\)?)? *sayili\\b *' +
     '(?:\\(? *(' + A_MUK + ') *\\)? *)?' + A_RG + '(?: *\\( *(' + A_MUK + ') *\\)| *[-–—] *(' + A_MUK + '))?', 'g');
-  // künye: «RG 09.11.1982/17863 M1», «Resmî Gazete Tarihi: 10.12.2003 Sayısı: 25312» → tarih, sayı, M<k>, mükerrer
-  var A_KUNYE = new RegExp(A_RG + ' *[:,]? *(?:tarihi? *(?:ve *sayisi)? *:? *)?(' + A_TARIH + ') *(?:[,/;-] *)*(?:' + A_RG + ' *)?' +
-    '(?:(?:sayisi|sayi|no) *\\.? *:? *)?(' + A_SAYI + ')(?: *-? *m *([1-9])\\b| *\\(? *(' + A_MUK + ') *\\)?)?' +
+  // künye: «RG 09.11.1982/17863 M1», «Resmî Gazete Tarihi: 10.12.2003 Sayısı: 25312», «RG: 12.10.2004, S. 25611», «RG T: … S: …»,
+  // «Resmî Gazete (12.10.2004, 25611)» → (ibareden sayıya kadarki kısım), tarih, «S» etiketi, sayı, M<k>, mükerrer.
+  // «S.»/«S:» yalnızca özgün metinde büyük S ise «sayı» sayılır (ayikla() denetler): küçük «s.» sayfa demektir.
+  var A_KUNYE = new RegExp('(' + A_RG + ' *[:,]? *(?:\\( *)?(?:(?:tarihi? *(?:ve *sayisi)?|\\bt *[.:]) *:? *)?(' + A_TARIH + ') *(?:[,/;-] *)*(?:' + A_RG + ' *)?)' +
+    '(?:(?:sayisi|sayi|no) *\\.? *:? *|\\b(s) *[.:] *)?(' + A_SAYI + ')(?: *-? *m *([1-9])\\b| *\\(? *(' + A_MUK + ') *\\)?)?' +
     '(?! *(?:sayili\\b|numara|nolu|no\\b|kanun|\\.? *(?:madde|fikra|bent)))', 'g');
+  // ibare önce: «Resmî Gazete'nin 1 Temmuz 2012 tarihli ve 28340 sayılı nüshasında», «Resmî Gazete'de 12.10.2004 tarih ve 25611 sayı ile»
+  // → tarih, sayı, mükerrer, mükerrer. Sayıdan sonra yalnızca nüsha/sayı(sında), «ile», «'de yayımlan…», kapanış noktalaması, metnin
+  // sonu ya da başka bir ibare gelebilir: «Resmî Gazete'de 26/9/2004 tarihli ve 5237 sayılı Kanun» alınmaz.
+  var A_ONCE = new RegExp(A_RG + ' *,? *(' + A_TARIH + ') *tarih(?:li|i|inde)?\\b *,? *(?:ve +)?(' + A_SAYI + ')(?: *\\(? *(' + A_MUK + ') *\\)?)? *' +
+    "sayi(?:li)?\\b(?: *\\(? *(" + A_MUK + ") *\\)?)?(?= *(?:nusha|sayisi|sayid[ae]\\b|ile\\b|' *d[ae] +yayimlan|[.;!?)\\]»\"”]|$)| *" + A_RG + ')', 'g');
+  var A_KAPA = / *\)/y;
   function tarihParcalari(t) {
     var m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/) || t.match(/^(\d{1,2}) *[.\/-] *(\d{1,2}) *[.\/-] *(\d{4})$/);
     if (m) return m[1].length === 4 ? [m[1], +m[2], +m[3]] : [m[3], +m[2], +m[1]];
@@ -266,15 +283,19 @@
     var s = String(metin), f = '', ix = [], i, j, m, out = [];
     for (i = 0; i < s.length; i++) { var k = harfKatla(s.charAt(i)); for (j = 0; j < k.length; j++) { f += k.charAt(j); ix.push(i); } }
     var bul = [];
-    [[A_DUZ, 1, 2, [3, 4, 5, 6], 0], [A_KUNYE, 1, 2, [4], 3]].forEach(function (d) {
+    // [desen, tarih, sayı, mükerrer grupları, M<k> grubu, «S» etiketi grubu (varsa 1. grup ibareden etikete kadarki kısımdır)]
+    [[A_DUZ, 1, 2, [3, 4, 5, 6], 0, 0], [A_KUNYE, 2, 4, [6], 5, 3], [A_ONCE, 1, 2, [3, 4], 0, 0]].forEach(function (d) {
       d[0].lastIndex = 0;
       while ((m = d[0].exec(f))) {
+        if (d[5] && m[d[5]] && s.charAt(ix[m.index + m[1].length]) !== 'S') continue;   // küçük «s.» sayfadır, sayı değil
         var muk = '', mk;
         d[3].forEach(function (g) { if (!muk && m[g]) muk = m[g]; });
         if (d[4] && m[d[4]]) muk = 'M' + m[d[4]];
         else if (muk) muk = (mk = muk.match(/^\d/)) ? 'M' + mk[0] : 'mükerrer';
-        var t = tarihParcalari(m[d[1]]);
-        bul.push({ i: m.index, j: m.index + m[0].length,
+        var t = tarihParcalari(m[d[1]]), uc = m.index + m[0].length, ac = m[0].split('(').length - m[0].split(')').length, kp;
+        // ayraç açan atıf kapanış ayracını da alır: «Resmî Gazete (12.10.2004, 25611)»; atıftan önce açılmış ayraç alınmaz
+        while (ac-- > 0) { A_KAPA.lastIndex = uc; if (!(kp = A_KAPA.exec(f))) break; uc += kp[0].length; }
+        bul.push({ i: m.index, j: uc,
           atif: iki(t[2]) + '.' + iki(t[1]) + '.' + t[0] + '/' + (+m[d[2]]) + (muk ? ' ' + muk : '') });
       }
     });
@@ -303,8 +324,22 @@
       return { bas: a.bas, son: a.son, metin: a.metin, atif: a.atif, sonuc: sonuc, kart: k, kopya: kopya };
     });
   }
+  // yapıştırılan metin, denetle() sonuçlarıyla işaretlenmiş güvenli HTML olarak: her parça esc() ile kaçırılır, satır sonları
+  // metinde kalır (CSS white-space: pre-wrap). n. atıfın işareti (#isaret-n) sonuç listesindeki satırına (#atif-n) bağlanır;
+  // sonuç renkten başka bir simgeyle ve ekran okuyucuya yazıyla da verilir.
+  var SONUC_AD = { uyusur: 'uyuşuyor', uyusmaz: 'uyuşmuyor', cozulemedi: 'çözülemedi' }, SIMGE = { uyusur: '✓', uyusmaz: '✕', cozulemedi: '?' };
+  function isaretle(metin, ds) {
+    var s = String(metin), h = '', i = 0;
+    ds.forEach(function (d, n) {
+      n++;
+      h += esc(s.slice(i, d.bas)) + '<a class="isaret ' + d.sonuc + '" id="isaret-' + n + '" href="#atif-' + n + '">' + esc(s.slice(d.bas, d.son)) +
+        '<span class="isaret-simge" aria-hidden="true">' + SIMGE[d.sonuc] + '</span><span class="gizli"> (' + n + '. atıf: ' + SONUC_AD[d.sonuc] + ')</span></a>';
+      i = d.son;
+    });
+    return h + esc(s.slice(i));
+  }
 
-  return { katla: katla, cozumle: cozumle, yanitlar: yanitlar, ayikla: ayikla, denetle: denetle, gunBilgisi: gunBilgisi, sayiTarihi: sayiTarihi,
+  return { katla: katla, cozumle: cozumle, yanitlar: yanitlar, ayikla: ayikla, denetle: denetle, isaretle: isaretle, gunBilgisi: gunBilgisi, sayiTarihi: sayiTarihi,
     tarihKarti: tarihKarti, sayiKarti: sayiKarti, yilKarti: yilKarti, sayiUrl: sayiUrl, utc: utc, nokta: nokta, bugunIst: bugunIst, esc: esc };
   }
 
@@ -314,17 +349,61 @@
   var V = JSON.parse(kaynak.textContent), R = kur(V), GUN_MS = 864e5;
 
   // ------------------------------------------------------------ sayfaya bağlama
+  // Ekran okuyucu duyuruları: sayfa başına tek canlı bölge (#duyuru, site/sablon/sayfa.html). Kartlar canlı bölgede durmaz;
+  // duyuruya yalnızca kısa bir özet yazılır, metni değişmedikçe yeniden yazılmaz (yine: aynı metni bir daha okut).
+  var duyuruKutu = document.getElementById('duyuru'), sonDuyuru = '', duyuruZaman;
+  function duyur(metin, yine) {
+    if (!duyuruKutu || (metin === sonDuyuru && !yine)) return;
+    sonDuyuru = metin;
+    clearTimeout(duyuruZaman);
+    if (!yine) { duyuruKutu.textContent = metin; return; }
+    duyuruKutu.textContent = '';
+    duyuruZaman = setTimeout(function () { duyuruKutu.textContent = metin; }, 60);
+  }
+  // görünen metin, aria-hidden parçalar (simgeler) olmadan
+  function okunan(el) {
+    var k = el.cloneNode(true), g = k.querySelectorAll('[aria-hidden="true"]');
+    for (var i = 0; i < g.length; i++) g[i].parentNode.removeChild(g[i]);
+    return k.textContent.replace(/\s+/g, ' ').trim();
+  }
+  // kartları yerleştirir; her kartın grup adı kendi başlık paragraflarıdır (aria-labelledby, sayfada tekil kimliklerle)
+  function yerlestir(kap, kartlar) {
+    kap.innerHTML = kartlar.map(function (k) { return k.html; }).join('');
+    adlandir(kap, kap.id);
+  }
+  function adlandir(kap, onek) {
+    var y = kap.querySelectorAll('.yanit');
+    for (var i = 0; i < y.length; i++) {
+      var b = y[i].querySelectorAll('.baslik'), idler = [];
+      for (var j = 0; j < b.length; j++) { b[j].id = onek + '-k' + (i + 1) + '-b' + (j + 1); idler.push(b[j].id); }
+      if (idler.length) y[i].setAttribute('aria-labelledby', idler.join(' '));
+    }
+  }
+  // «2 yanıt. İlki: Sayı 17863, 9 Kasım 1982 Salı.»
+  function ozet(kap) {
+    var y = kap.querySelectorAll('.yanit');
+    if (!y.length) return '';
+    var b = y[0].querySelectorAll('.baslik'), t = [];
+    for (var i = 0; i < b.length; i++) t.push(okunan(b[i]));
+    t = t.join('. ').replace(/ · /g, ', ');
+    return (y.length === 1 ? '1 yanıt: ' : y.length + ' yanıt. İlki: ') + t + (/[.!?]$/.test(t) ? '' : '.');
+  }
+  var DUYURU_BEKLE = 700;   // yazmaya bu kadar ara verilince özet okunur (kartlar 120 ms'de güncellenir)
   function bagla(form) {
-    var giris = form.querySelector('input[name="q"]'), kutu = document.getElementById('yanitlar'), son = [], zaman;
+    var giris = form.querySelector('input[name="q"]'), kutu = document.getElementById('yanitlar'), son = [], gosterilen = null, zaman, dz;
     if (!giris || !kutu) return;
-    function goster() { son = R.yanitlar(giris.value); kutu.innerHTML = son.map(function (k) { return k.html; }).join(''); }
-    giris.addEventListener('input', function () { clearTimeout(zaman); zaman = setTimeout(goster, 120); });
+    function goster() { clearTimeout(zaman); son = R.yanitlar(giris.value); gosterilen = giris.value; yerlestir(kutu, son); }
+    function bildir() { clearTimeout(dz); if (gosterilen !== giris.value) goster(); duyur(ozet(kutu)); }
+    giris.addEventListener('input', function () {
+      clearTimeout(zaman); zaman = setTimeout(goster, 120);
+      clearTimeout(dz); dz = setTimeout(bildir, DUYURU_BEKLE);
+    });
     form.addEventListener('submit', function (e) {
-      e.preventDefault(); goster();
+      e.preventDefault(); bildir();
       if (son.length && son[0].href) location.href = son[0].href;
     });
     var q = new URLSearchParams(location.search).get('q');
-    if (q) { giris.value = q; goster(); }
+    if (q) { giris.value = q; bildir(); }
   }
   var form = document.getElementById('bul');
   if (form) bagla(form);
@@ -333,25 +412,36 @@
   var df = document.getElementById('denetle');
   if (df) {
     var alan = document.getElementById('metin'), sonucKutu = document.getElementById('denetim'), bicimler = document.getElementById('bicimler');
-    var ETIKET = { uyusur: '✓ Uyuşuyor', uyusmaz: '✕ Uyuşmuyor', cozulemedi: '? Çözülemedi' };
+    var ETIKET = { uyusur: '<span aria-hidden="true">✓</span> Uyuşuyor', uyusmaz: '<span aria-hidden="true">✕</span> Uyuşmuyor',
+      cozulemedi: '<span aria-hidden="true">?</span> Çözülemedi' };
     df.addEventListener('submit', function (e) {
       e.preventDefault();
-      if (!alan.value.trim()) { sonucKutu.innerHTML = '<p class="ozet">Önce bir metin yapıştırın.</p>'; bicimler.hidden = true; return; }
+      if (!alan.value.trim()) {
+        sonucKutu.innerHTML = '<p class="ozet">Önce bir metin yapıştırın.</p>'; bicimler.hidden = true; duyur('Önce bir metin yapıştırın.', true); return;
+      }
       var ds = R.denetle(alan.value), say = { uyusur: 0, uyusmaz: 0, cozulemedi: 0 }, esc = R.esc;
       ds.forEach(function (d) { say[d.sonuc]++; });
       bicimler.hidden = ds.length > 0;
       sonucKutu.innerHTML = (ds.length ? '<p class="ozet">' + ds.length + ' atıf bulundu: ' + say.uyusur + ' uyuşuyor, ' + say.uyusmaz + ' uyuşmuyor, ' +
-        say.cozulemedi + ' çözülemedi.</p><ol class="denetim-liste">' + ds.map(function (d) {
-          return '<li class="denetim-satir ' + d.sonuc + '"><p class="hukum"><b>' + ETIKET[d.sonuc] + '</b> <code>' + esc(d.atif) + '</code></p>' +
+        say.cozulemedi + ' çözülemedi.</p><figure class="isaretli"><figcaption class="kucuk">Metniniz; bulunan atıflar işaretli (✓ uyuşuyor, ✕ uyuşmuyor, ' +
+        '? çözülemedi). İşaretlenmemiş bir atıf görürseniz onu <a href="' + esc(V.onek) + '/ara/">Ara</a> sayfasında tek başına arayabilirsiniz.</figcaption>' +
+        '<div class="isaretli-metin">' + R.isaretle(alan.value, ds) + '</div></figure><ol class="denetim-liste">' + ds.map(function (d, n) {
+          n++;
+          return '<li class="denetim-satir ' + d.sonuc + '" id="atif-' + n + '" tabindex="-1"><p class="hukum"><b>' + ETIKET[d.sonuc] + '</b> <code>' + esc(d.atif) +
+            '</code> <a class="geri" href="#isaret-' + n + '">Metindeki yeri<span class="gizli"> (' + n + '. atıf)</span></a></p>' +
             '<blockquote class="alinti">' + esc(d.metin.replace(/\s+/g, ' ').trim()) + '</blockquote>' + d.kart.html +
             (d.kopya ? '<p class="satir"><code>' + esc(d.kopya) + '</code><button type="button" class="kopyala">Kopyala</button></p>' : '') + '</li>';
         }).join('') + '</ol>' : '<p class="ozet">Metinde Resmî Gazete atfı bulunamadı.</p>');
+      adlandir(sonucKutu, 'denetim');
+      duyur(okunan(sonucKutu.querySelector('.ozet')), true);
     });
   }
+  // «/»: arama kutusuna geç. Yazı alanlarında ve kısayol tuşlarıyla çalışmaz; görünür bir arama kutusu yoksa tuşu yutmaz.
   document.addEventListener('keydown', function (e) {
-    if (e.key !== '/' || /input|textarea|select/i.test((e.target || {}).tagName || '')) return;
+    var hedef = e.target || {};
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || hedef.isContentEditable || /input|textarea|select/i.test(hedef.tagName || '')) return;
     var g = document.querySelector('#bul input[name="q"]') || document.getElementById('ust-q');
-    if (g) { e.preventDefault(); g.focus(); }
+    if (g && g.getClientRects().length) { e.preventDefault(); g.focus(); }
   });
 
   // akıllı 404: adresi çözümler; yayın günü ise sayı sayfasına gönderir (HTTP durumu 404 kalır; kalıcı bağlantı değildir)
@@ -368,7 +458,7 @@
       var parca = p.split('/').filter(Boolean).pop() || '';
       if (/\d/.test(parca)) kartlar = R.yanitlar(parca.replace(/_/g, ' '));
     }
-    if (kartlar.length) b404.innerHTML = kartlar.map(function (k) { return k.html; }).join('');
+    if (kartlar.length) { yerlestir(b404, kartlar); duyur(ozet(b404)); }
   }
 
   // tazelik: liste 7 günden eski ise uyarı (güncelleme tarihine göre; son sayının tarihine göre değil)

@@ -46,5 +46,17 @@
   {"q": "RG 28.02.1337/4", "sinif": "uyusur", "ilk_baglanti": "/sayi/4/", "not": "Rumi yıllı tarih/sayı atfı"},
   {"q": "Teşrinisani 1338", "kart_sayisi": 1, "ilk_baglanti": "/yil/1922/#kasim", "not": "eski ay adı ve Rumi yıl"},
   {"q": "1900 yılı", "kart_sayisi": 1, "icerir": ["yıllarını kapsıyor"], "not": "kapsam dışı yıl: bağlantısız kart"},
-  {"q": "588 mükerrer", "kart_sayisi": 1, "ilk_baglanti": "/sayi/588/#m1", "icerir": ["Asıl sayı 588 başka bir günde yayımlandı"]}
+  {"q": "588 mükerrer", "kart_sayisi": 1, "ilk_baglanti": "/sayi/588/#m1", "icerir": ["Asıl sayı 588 başka bir günde yayımlandı"]},
+  {"q": "5237 sayılı Kanun", "kart_sayisi": 1, "ilk_baglanti": "https://www.mevzuat.gov.tr/", "icerir": ["5237 bir kanun ya da karar numarası gibi görünüyor"], "icermez": ["Sayı 5237", "/sayi/5237/"], "not": "kanun numarası Resmî Gazete sayısı değildir (issue #23)"},
+  {"q": "5237 sayılı Türk Ceza Kanunu", "kart_sayisi": 1, "ilk_baglanti": "https://www.mevzuat.gov.tr/", "icerir": ["5237 bir kanun ya da karar numarası gibi görünüyor"], "icermez": ["Sayı 5237", "/sayi/5237/"]},
+  {"q": "7034 sayılı Kanun", "kart_sayisi": 1, "ilk_baglanti": "https://www.mevzuat.gov.tr/", "icerir": ["7034 bir kanun ya da karar numarası gibi görünüyor"], "icermez": ["Sayı 7034", "/sayi/7034/"]},
+  {"q": "1200 sayılı TBMM Kararı", "kart_sayisi": 1, "ilk_baglanti": "https://www.mevzuat.gov.tr/", "icerir": ["1200 bir kanun ya da karar numarası gibi görünüyor"], "icermez": ["Sayı 1200", "/sayi/1200/"]},
+  {"q": "26/9/2004 tarihli ve 5237 sayılı Türk Ceza Kanunu", "kart_sayisi": 1, "ilk_baglanti": "https://www.mevzuat.gov.tr/", "icerir": ["5237 bir kanun ya da karar numarası gibi görünüyor"], "icermez": ["Sayı 5237", "uyuşmuyor", "25595", "/sayi/5237/"], "not": "kanunun kabul tarihi de Resmî Gazete tarihi değildir"},
+  {"q": "5237 sayılı Kanun, RG 12.10.2004/25611", "kart_sayisi": 2, "ilk_baglanti": "/sayi/25611/", "sinif": "uyusur", "icerir": ["5237 bir kanun ya da karar numarası gibi görünüyor"], "icermez": ["Sayı 5237", "uyuşmuyor", "/sayi/5237/"], "not": "tam Resmî Gazete atfı kazanır"},
+  {"q": "26.09.2004 tarihli ve 5237 sayılı Türk Ceza Kanunu 12.10.2004 tarihli ve 25611 sayılı Resmî Gazete'de yayımlandı", "kart_sayisi": 2, "ilk_baglanti": "/sayi/25611/", "sinif": "uyusur", "icermez": ["Sayı 5237", "uyuşmuyor", "/sayi/5237/"]},
+  {"q": "RG 5237", "kart_sayisi": 1, "ilk_baglanti": "/sayi/5237/", "icermez": ["mevzuat.gov.tr"]},
+  {"q": "5237 sayılı Resmî Gazete", "kart_sayisi": 1, "ilk_baglanti": "/sayi/5237/"},
+  {"q": "5237 sayılı", "kart_sayisi": 1, "ilk_baglanti": "/sayi/5237/"},
+  {"q": "5237", "kart_sayisi": 1, "ilk_baglanti": "/sayi/5237/"},
+  {"q": "5237 sayılı Resmî Gazete'de yayımlanan Kanun", "ilk_baglanti": "/sayi/5237/", "not": "«sayılı»dan sonra Resmî Gazete gelirse numara Resmî Gazete'nindir"}
 ]
