@@ -258,6 +258,61 @@ class Beklentiler(Ortak):
         self.assertEqual([(x['tur'], x['sinif'], x['href']) for x in y],
                          [('eslesme', 'uyusur', '/sayi/25611/'), ('yardim', '', 'https://www.mevzuat.gov.tr/')])
 
+    def test_mevzuat_kunyesi(self):
+        # issue #31: mevzuat.gov.tr künyesi. Etiketi önce gelen kanun/karar numarası, kabul tarihi, Düstur tertip/cilt numaraları
+        # Resmî Gazete'nin değildir; «Yayımlandığı R.Gazete : Tarih : … Sayı : …» satırı atıftır
+        c = self.R.cozumle
+        kunye = ('Kanun Numarası : 5237 Kabul Tarihi : 26/9/2004 Yayımlandığı R.Gazete : Tarih : 12/10/2004 Sayı : 25611 '
+                 'Yayımlandığı Düstur : Tertip : 5 Cilt : 43')
+        # arama kutusu (input type=search) yapıştırılan satır sonlarını siler: «5237Kabul», «5Cilt»
+        yapisik = kunye.replace(' Kabul', 'Kabul').replace(' Yayımlandığı', 'Yayımlandığı').replace(' Cilt', 'Cilt')
+        for q in (kunye, yapisik):
+            with self.subTest(q=q):
+                s = c(q)
+                self.assertEqual((s.get('mevzuatNo'), s.get('tarih'), s.get('n')), ('5237', '2004-10-12', 25611))
+                y = self.R.yanitlar(q)
+                self.assertEqual((y[0]['tur'], y[0]['sinif'], y[0]['href'], y[-1]['tur']), ('eslesme', 'uyusur', '/sayi/25611/', 'yardim'))
+                self.assertNotIn('/sayi/5237/', [x['href'] for x in y])
+        for q, no, n in (('Kanun Numarası : 7334 Kabul Tarihi : 20/7/2021 Yayımlandığı R.Gazete : Tarih : 28/7/2021 Sayı : 31551', '7334', 31551),
+                         ('Cumhurbaşkanlığı Kararnamesi Numarası: 1 Yayımlandığı R.Gazete : Tarih : 10/7/2018 Sayı : 30474', '1', 30474)):
+            with self.subTest(q=q):
+                s = c(q)
+                self.assertEqual((s.get('mevzuatNo'), s.get('n')), (no, n))
+                self.assertEqual(self.R.yanitlar(q)[0]['sinif'], 'uyusur')
+        for q, no in (('Kanun Numarası : 5237', '5237'), ('Kanun No: 5237', '5237'), ('KHK No: 375', '375'), ('Karar Sayısı : 2004/7', '2004/7'),
+                      ('Kanun No.: 5237', '5237'), ('Yönetmelik No 12', '12'), ('Tebliğ Sayısı: 2019/3', '2019/3'),
+                      ('Kanun Numarası : 5237 Kabul Tarihi : 26/9/2004', '5237')):
+            with self.subTest(q=q):
+                s = c(q)
+                self.assertEqual(s.get('mevzuatNo'), no)
+                self.assertNotIn('n', s)
+                self.assertNotIn('tarih', s)
+                self.assertEqual([y['tur'] for y in self.R.yanitlar(q)], ['yardim'])
+        # etiket bir kanun ya da karar adı değilse numara Resmî Gazete'nindir; tarih biçimindeki «numara» alınmaz
+        for q in ('Resmî Gazete Sayısı: 25611', 'Sayı : 25611', 'Sayı No: 25611', 'R.Gazete 12.10.2004/25611'):
+            with self.subTest(q=q):
+                s = c(q)
+                self.assertNotIn('mevzuatNo', s)
+                self.assertEqual(s['n'], 25611)
+        self.assertEqual(c('Karar Sayısı: 12.10.2004').get('tarih'), '2004-10-12')
+        self.assertEqual(c('Karar Sayısı: 7 Ekim 2004').get('tarih'), '2004-10-07')
+        self.assertNotIn('mevzuatNo', c('Karar Sayısı: 7 Ekim 2004'))
+        self.assertEqual(c('Yayımlandığı Düstur : Tertip : 5 Cilt : 43'), {'ham': 'Yayımlandığı Düstur : Tertip : 5 Cilt : 43', 'mevzuat': True})
+        self.assertEqual(c('Kabul Tarihi : 26/9/2004'), {'ham': 'Kabul Tarihi : 26/9/2004', 'mevzuat': True})
+        # metin: yalnızca Resmî Gazete satırı atıftır
+        cok_satir = kunye.replace(' Kabul', '\nKabul').replace(' Yayımlandığı', '\nYayımlandığı')
+        for metin in (kunye, cok_satir):
+            with self.subTest(metin=metin):
+                self.assertEqual([(a['atif'], a['metin']) for a in self.R.ayikla(metin)],
+                                 [('12.10.2004/25611', 'R.Gazete : Tarih : 12/10/2004 Sayı : 25611')])
+        # arka arkaya yapıştırılan iki künye: sonra gelen «Kanun Numarası» önceki atfı düşürmez
+        self.assertEqual([a['atif'] for a in self.R.ayikla(cok_satir.replace('5237', '7334') + '\n' + cok_satir)],
+                         ['12.10.2004/25611', '12.10.2004/25611'])
+        self.assertEqual([a['atif'] for a in self.R.ayikla('RG 12.10.2004/25611 Kanun Numarası : 5237')], ['12.10.2004/25611'])
+        self.assertEqual(self.R.ayikla('(RG: 12.10.2004, 5237 sayılı Kanun) RG 12.10.2004 5237 Kanun'), [])
+        self.assertEqual([a['atif'] for a in self.R.ayikla("R. Gazete'de 9/7/2018 Sayı : 30473 (3. Mükerrer), R.Gazetenin 12.10.2004/25611")],
+                         ['09.07.2018/30473 M3', '12.10.2004/25611'])
+
     def test_metin_ornekleri(self):
         # site/sinama/metin_ornekleri.json: her metnin atıfları (sırasıyla) ve sonuçları (site_uret.js_sinamalari ile aynı)
         self.assertGreaterEqual(len(self.metinler), 15)
