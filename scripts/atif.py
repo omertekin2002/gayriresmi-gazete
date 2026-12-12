@@ -63,8 +63,8 @@ def harf_katla(c):
     """bul.js harfKatla(): tek karakterin katlanmışı (boş olabilir); ayikla() yerleri korumak için karakter karakter katlar."""
     if c in 'Iİ':
         return 'i'
-    if c in _BOS:
-        return ' '
+    if c in _BOS:   # satır sonu, sekme ve öteki boşluklar iki ' ': binlik ayırıcı yalnızca ' ', U+00A0 ya da U+202F (bul.js harfKatla())
+        return ' ' if c in ' \xa0\u202f' else '  '
     if _KESME.match(c):
         return "'"
     return _IZ.sub('', unicodedata.normalize('NFD', c.lower())).replace('ı', 'i')
@@ -180,12 +180,12 @@ class Cozumleyici:
                           r"(?= *(?:nusha|sayisi|sayid[ae]\b|ile\b|' *d[ae] +yayimlan|[.;!?)\]»\"”]|\Z)| *" + _A_RG + ')')
         # cozumle(): «[<tarih> tarihli ve] 5237 sayılı [Türk Ceza] Kanunu», «2004/7 sayılı Genelge» → 1. grup önceki karakter (tarihin
         # yılı ya da «RG tarih/sayı» numarası mevzuat numarası sayılmasın diye rakam, harf, «.», «/», «-» olamaz), 2. grup mevzuatın numarası
-        self.r_mevzuat_no = _re(r'(^|[^\w./-])(?:(?:' + tarih + r') *tarih(?:li|i)?\b *,? *(?:ve +)?)?((?:\d{4} */ *)?\d+) *sayili +(?:(?!resmi\b|rg\b|gazete)[a-z]+ +){0,6}?'
+        self.r_mevzuat_no = _re(r'(^|[^\w./-])(?:(?:' + tarih + r') *tarih(?:li|i)?\b *,? *(?:ve +)?)?((?:\d{4} */ *)?(?:' + _A_GRUP + r'|\d+)) *sayili +(?:(?!resmi\b|rg\b|gazete)[a-z]+ +){0,6}?'
                                 r'(?:kanun|khk|cbk|bkk|karar|yonetmeli[gk]|teblig|genelge)[a-z]*\b')
         # cozumle(): etiketi önce gelen mevzuat numarası («Kanun Numarası : 5237», «KHK No: 375», «Karar Sayısı : 2004/7»; bul.js
         # MEVZUAT_ETIKET), kanunun kabul tarihi (KABUL_TARIHI) ve Düstur'un tertip/cilt numaraları (DUSTUR) sorgudan çıkarılır
         self.r_mevzuat_etiket = _re(r'\b(?:kanun|khk|kararname|cbk|karar|bkk|yonetmeli[gk]|teblig|genelge)(?:u|si|i)? +(?:numarasi|no|sayisi)\b *\.? *:? *'
-                                    r'((?:\d{4} */ *)?\d+)(?!\d| *[./-] *\d| *(?:\. *)?(?:' + ay_re + '))')
+                                    r'((?:\d{4} */ *)?(?:' + _A_GRUP + r'|\d+))(?!\d| *[./-] *\d| *(?:\. *)?(?:' + ay_re + '))')
         self.r_kabul_tarihi = _re(r'kabul +tarihi *:? *(?:' + tarih + ')')
         self.r_tarih_ay_tam = _re(r'^(\d{1,2}) *(?:\. *)?(' + ay_re + r')[a-z]* *,? *(\d{4})\Z')
 
@@ -287,27 +287,16 @@ class Cozumleyici:
             s['son'] = True
             return s
 
-        # binlik ayırıcılı numara («25.611», «25 611») tek numara olur; tarihin ya da daha uzun bir sayının parçası birleştirilmez
-        gruplar = {}
-
-        def grupla(m):
-            i = m.start()
-            if i and (q[i - 1] in _RAKAMLAR or (q[i - 1] == '.' and i > 1 and q[i - 2] in _RAKAMLAR) or _TARIH_ONU.search(q, 0, i)):
-                return m[0]
-            gruplar.setdefault(int(m[1] + m[2]), m[0])
-            return m[1] + m[2]
-
-        q = _GRUPLU.sub(grupla, q)
-
-        # «5237 sayılı Kanun» numarası ve ona ait tarih Resmî Gazete'nin sayısı ya da tarihi değildir: sorgudan çıkarılır
+        # «5237 sayılı Kanun» numarası ve ona ait tarih Resmî Gazete'nin sayısı ya da tarihi değildir: sorgudan çıkarılır; numara
+        # binlik ayırıcıyla da yazılabilir («5.237 sayılı Kanun» → 5237)
         def mevzuat_no(m):
             if 'mevzuatNo' not in s:
-                s['mevzuat'], s['mevzuatNo'] = True, m[2].replace(' ', '')
+                s['mevzuat'], s['mevzuatNo'] = True, _MEVZUAT_AYIRICI.sub('', m[2])
             return m[1] + ' '
 
         def mevzuat_etiket(m):
             if 'mevzuatNo' not in s:
-                s['mevzuat'], s['mevzuatNo'] = True, m[1].replace(' ', '')
+                s['mevzuat'], s['mevzuatNo'] = True, _MEVZUAT_AYIRICI.sub('', m[1])
             return ' '
 
         def kanun_bilgisi(m):   # kabul tarihi, Düstur tertip/cilt: kanunun bilgisi, Resmî Gazete'nin değil
@@ -342,6 +331,18 @@ class Cozumleyici:
                             alt = [int(m[5]), int(m[2]), int(m[4])]
         if m and t:
             kalan = q.replace(m[0], m[1] + ' ' if kisa is not None else ' ', 1)
+        # binlik ayırıcılı numara tarih ayrıldıktan sonra, kalan kısımda birleştirilir; gruplar: birleşen numara → yazıldığı biçim
+        gruplar = {}
+
+        def grupla(g):
+            i, k = g.start(), g.string
+            # tarihin ya da daha uzun bir sayının parçası: «1.12.345», «123.456», «01/05/27 588»
+            if i and (k[i - 1] in _RAKAMLAR or (k[i - 1] == '.' and i > 1 and k[i - 2] in _RAKAMLAR) or _TARIH_ONU.search(k, 0, i)):
+                return g[0]
+            gruplar.setdefault(int(g[1] + g[2]), g[0])
+            return g[1] + g[2]
+
+        kalan = _GRUPLU.sub(grupla, kalan)
         rumi = V['rumi']
         if t:
             if kisa is not None:
@@ -690,8 +691,9 @@ class Cozumleyici:
 
 
 # ayikla(): katlı metinde (harf_katla) sayı, mükerrer işareti ve Resmî Gazete ibaresi
-# sayı: önce binlik ayırıcılı biçim («25.611», «25 611»; bul.js A_SAYI), sonra düz numara; «.rakam» ile süren numara alınmaz
-_A_SAYI = r'\b(?:\d{1,2}[. ]\d{3}(?!\d|\.\d| \d{3}(?!\d))|\d{1,6}(?!\d|\.\d))'
+# sayı: önce binlik ayırıcılı biçim («25.611», «25 611»; bul.js A_GRUP, A_SAYI), sonra düz numara; «.rakam» ile süren numara alınmaz
+_A_GRUP = r'\d{1,2}[. ]\d{3}(?!\d|\.\d| \d{3}(?!\d))'
+_A_SAYI = r'\b(?:' + _A_GRUP + r'|\d{1,6}(?!\d|\.\d))'
 _A_YIL = r'(?:\d{4}|\d{2})'   # iki haneli yıl da: «12.10.04 tarihli ve 25611 sayılı Resmî Gazete»
 _A_KAPA = re.compile(r' *\)')
 _A_MUK = r"(?:\d *\.? *(?:'? *(?:inci|nci|uncu|ncu|nc|unci)\b)? *)?(?:mukerrer[a-z]*|muk\b\.?)"   # «Mük.» kısaltması da
@@ -714,9 +716,10 @@ _RAKAM = _re(r'\d+')
 _RAKAM_DISI = _re(r'\D')
 _RAKAMLAR = '0123456789'
 # binlik ayırıcılı numara (bul.js GRUPLU): 1–2 hane, tek «.» ya da boşluk, tam üç hane; arkasından rakam, «.rakam» ya da « üç hane»
-# gelmez (tek grup). Önünde rakam, «rakam.» ya da aynı ayırıcıyla iki parça (_TARIH_ONU) olmamasını cozumle() denetler («12.10.2004»,
-# «1.12.345», «123.456», «01/05/27 588», «2004-10-12 345», «12/10/04/25.611» birleşince «10/04/2561» olurdu; «09.11.82/17.863» birleşir).
+# gelmez (tek grup). cozumle() tarihi ayırdıktan sonra kalan kısımda birleştirir; önünde rakam, «rakam.» ya da aynı ayırıcıyla iki
+# parça (_TARIH_ONU: ayrılmamış ikinci bir tarih, «… 01/05/27 588») olan grup birleştirilmez.
 _GRUPLU = _re(r'(\d{1,2})[. ](\d{3})(?!\d|\.\d| \d{3}(?!\d))')
+_MEVZUAT_AYIRICI = re.compile('[ .]')
 _TARIH_ONU = _re(r'\d{1,2}\s*([./-])\s*\d{1,2}\s*\1\s*\Z')
 
 

@@ -108,5 +108,8 @@
   {"q": "RG 1.1.21/1", "sinif": "uyusmaz", "ilk_baglanti": "/sayi/1/", "icerir": ["21 yılı 1921 ve 2021 olarak denendi"], "icermez": ["numarası"], "not": "tarih içinde birleştirme yok: bugünkü yanıt"},
   {"q": "RG 01/05/27 588 M1", "sinif": "uyusur", "ilk_baglanti": "/sayi/588/#m1", "icermez": ["/sayi/8/", "numarası"], "not": "tarihin iki haneli yılı arkasındaki numarayla birleştirilmez"},
   {"q": "RG 01-05-27 588 M1", "sinif": "uyusur", "ilk_baglanti": "/sayi/588/#m1", "icermez": ["/sayi/8/", "numarası"]},
-  {"q": "1982-11-09 863", "sinif": "uyusmaz", "ilk_baglanti": "/sayi/863/", "icermez": ["numarası"], "not": "ISO tarihin günü arkasındaki numarayla birleştirilmez"}
+  {"q": "1982-11-09 863", "sinif": "uyusmaz", "ilk_baglanti": "/sayi/863/", "icermez": ["numarası"], "not": "ISO tarihin günü arkasındaki numarayla birleştirilmez"},
+  {"q": "RG 25.611-12-10-2004", "sinif": "uyusur", "ilk_baglanti": "/sayi/25611/", "not": "tarih önce ayrılır: birleşen numara tarih oluşturmaz"},
+  {"q": "RG 12/10/04/25.611", "sinif": "uyusur", "ilk_baglanti": "/sayi/25611/", "icerir": ["25.611 numarası 25611 olarak okundu."]},
+  {"q": "5.237 sayılı Kanun; RG 5237", "kart_sayisi": 2, "ilk_baglanti": "/sayi/5237/", "icermez": ["olarak okundu"], "not": "kanun numarasının yazımı gazete sayısının notuna geçmez"}
 ]
