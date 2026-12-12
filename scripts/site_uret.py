@@ -945,10 +945,66 @@ def js_sinamalari(site, vek):
         if 'undefined' in h_:
             kotu_m.append((o['metin'][:40], 'undefined'))
     kotu_i = [(o['metin'][:40], h) for o, ds, i in zip(metinler, js['denetle'], js['isaretle']) for h in isaret_denetimi(o['metin'], ds, i)]
+    kartlar = [(o['q'], s['html']) for o, s in zip(ornek, js['out'])] + [(o['metin'][:40], d['html']) for o, ds in zip(metinler, js['denetle'])
+                                                                       for d in ds]
+    kotu_e = [(ad, x) for ad, h_ in kartlar for x in kart_denetimi(h_)]
     return [('katlama vektörleri (JavaScript)', not kotu_k, str(kotu_k[:3])),
             (f'ayrıştırıcı örnekleri (JavaScript, {len(ornek)} örnek)', not kotu, str(kotu[:4])),
             (f'metin örnekleri (JavaScript, {len(metinler)} metin, {sum(len(o["atif"]) for o in metinler)} atıf)', not kotu_m, str(kotu_m[:4])),
-            (f'işaretli metin (JavaScript isaretle(), {len(metinler)} metin)', not kotu_i, str(kotu_i[:4]))]
+            (f'işaretli metin (JavaScript isaretle(), {len(metinler)} metin)', not kotu_i, str(kotu_i[:4])),
+            (f'yanıt kartları erişilebilir: adlandırılmış grup, simgeler aria-hidden (JavaScript, {len(kartlar)} yanıt)', not kotu_e,
+             str(kotu_e[:4]))]
+
+
+KART_AC = re.compile(r'<div class="yanit[ "][^>]*>')
+GIZLI_SIMGE = re.compile(r'<span aria-hidden="true">[^<]*</span>')
+SONUC_SIMGELERI = '✓✕'
+
+
+def kart_denetimi(h):
+    """bul.js yanıt kartlarının (yanitlar(); /denetle/ de aynı kartları gösterir) erişilebilirliği: her kart bir grup
+    (role="group"; sayfada adını başlık paragraflarından alır, bul.js adlandir()) ve en az bir başlık paragrafı taşır; sonuç
+    simgeleri (✓ ✕) yalnızca aria-hidden="true" bir span içinde durur: ekran okuyucu «onay işareti» demez, sonucu sözcükler
+    söyler. Sorunları döndürür."""
+    sorun = []
+    aciklar = [m.start() for m in KART_AC.finditer(h)]
+    for i, bas in enumerate(aciklar):
+        parca = h[bas:aciklar[i + 1] if i + 1 < len(aciklar) else len(h)]
+        ac = KART_AC.match(parca).group(0)
+        if 'role="group"' not in ac:
+            sorun.append(('grup değil', ac))
+        if 'class="baslik"' not in parca:
+            sorun.append(('başlıksız kart', parca[:80]))
+    cip = [c for c in GIZLI_SIMGE.sub('', h) if c in SONUC_SIMGELERI]
+    if cip:
+        sorun.append(('aria-hidden dışında simge', ''.join(cip)))
+    return sorun
+
+
+CANLI = re.compile(r'<([a-zA-Z][\w-]*)\b[^>]*?\s(?:aria-live="(?:polite|assertive)"|role="(?:status|alert|log)")[^>]*>')
+ETIKET = re.compile(r'<(/?)([a-zA-Z][\w-]*)\b[^>]*?(/?)>')
+BOS_ETIKETLER = {'area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta', 'source', 'track', 'wbr'}
+
+
+def canli_bolge_denetimi(s):
+    """Bir HTML sayfasında en çok bir canlı bölge (aria-live ya da role="status|alert|log") olur ve canlı bölgede bağlantı ya da
+    düğme durmaz: ekran okuyucu bölgeye yazılan her şeyi okur; kartlar oraya değil, kısa özetler oraya yazılır (bul.js duyur()).
+    <script> içi sayılmaz. Sorunları döndürür."""
+    s = re.sub(r'<(script|style)\b.*?</\1>', ' ', s, flags=re.S)
+    bolgeler = list(CANLI.finditer(s))
+    sorun = [f'{len(bolgeler)} canlı bölge'] if len(bolgeler) > 1 else []
+    for m in bolgeler:
+        ad, derinlik = m.group(1).lower(), 1
+        for e in ETIKET.finditer(s, m.end()):
+            kapa, ic = e.group(1), e.group(2).lower()
+            if ic == ad and not e.group(3) and ad not in BOS_ETIKETLER:
+                derinlik += -1 if kapa else 1
+                if not derinlik:
+                    break
+            elif not kapa and ic in ('a', 'button'):
+                sorun.append(f'canlı bölgede <{ic}>: {m.group(0)}')
+                break
+    return sorun
 
 
 ISARET = re.compile(r'<a class="isaret ([a-z]+)" id="isaret-(\d+)" href="#atif-(\d+)">(.*?)'
@@ -990,7 +1046,7 @@ def cikti_denetimi(site, tam):
         for f in fs:
             if f.endswith('.html'):
                 htmller.append(os.path.join(d, f))
-    basliksiz, og_kotu, yasak, dipnotsuz = [], [], [], []
+    basliksiz, og_kotu, yasak, dipnotsuz, canli = [], [], [], [], []
     baglantilar = collections.defaultdict(set)
     for tam_yol in htmller:
         s = _metin(tam_yol)
@@ -1005,6 +1061,7 @@ def cikti_denetimi(site, tam):
             dipnotsuz.append(tam_yol)
         temiz = re.sub(r'<span class="veri">.*?</span>', ' ', s, flags=re.S)
         temiz = re.sub(r'<script\b.*?</script>', ' ', temiz, flags=re.S)
+        canli += [(os.path.relpath(tam_yol, kok), x) for x in canli_bolge_denetimi(temiz)]
         for r in YASAK_SOZLER:
             mm = re.search(r, temiz, re.I)
             if mm:
@@ -1019,6 +1076,7 @@ def cikti_denetimi(site, tam):
     sonuc.append(('og:title başlıkla aynı', not og_kotu, str(og_kotu[:3])))
     sonuc.append(('her atıf dipnotunda «resmî değildir»', not dipnotsuz, str(dipnotsuz[:3])))
     sonuc.append(('yazım kuralları: çıktıda «bugün», «tahmin», «kesin», «doğrulanmış» yok', not yasak, str(yasak[:5])))
+    sonuc.append(('erişilebilirlik: sayfa başına en çok bir canlı bölge, içinde bağlantı ya da düğme yok', not canli, str(canli[:3])))
     if tam:
         kirik, capasiz = [], []
         idler = {}

@@ -130,6 +130,16 @@ boşluklar korunur. Okur böylece işaretlenmemiş bir atfı görüp Ara sayfas�
 `site/sinama/metin_ornekleri.json` (isteğe bağlı `alinti`: beklenen alıntılar); derleme kapısı (`js_sinamalari`, işaretli
 metin için `isaret_denetimi`) ve `tests/test_atif.py` ikisini de sınar. Sayfa site haritasındadır.
 
+**Ekran okuyucu ve klavye** (issue #25): her sayfada tek bir canlı bölge vardır, `site/sablon/sayfa.html`'deki görünmez
+`#duyuru` (`role="status"`). Yanıt kartları canlı bölgede durmaz. Arama kutusunda yazmaya ara verilince (`bul.js`
+`DUYURU_BEKLE`) yalnızca kısa bir özet okunur, ör. «1 yanıt: Tarih ile sayı uyuşuyor.», ve özet değişmedikçe yeniden yazılmaz.
+/denetle/ sayım satırını, kopyalama düğmeleri «Kopyalandı»/«Kopyalanamadı» sonucunu aynı bölgeye yazar. Her kart
+`role="group"` taşır; adını sayfaya yerleştirilirken kendi başlık paragraflarından alır (`adlandir()`, `aria-labelledby`).
+Sonuç simgeleri (✓ ✕) `aria-hidden`'dır: sonucu başlığın sözcükleri söyler, renk tek başına taşımaz. Derleme kapıları
+bunları sınar: `kart_denetimi` (bütün örneklerin kartları) ve `canli_bolge_denetimi` (her üretilen sayfada en çok bir canlı
+bölge, içinde bağlantı ya da düğme yok). `tests/test_erisilebilirlik.py` aynı denetimleri şablonlardan üretilen sayfalarda ve
+kasıtlı bozulmuş kartlarda çalıştırır. axe-core ile tarayıcı denetimi yerelde yapılır, CI'da değil.
+
 Derleme kapılarından biri (JavaScript ayrıştırıcı örnekleri) `node` ister; GitHub'ın ubuntu çalıştırıcılarında var. `node`
 bulunmayan bir makinede bu kapı atlanır ve rapor bunu söyler. Aynı örnekler (`site/sinama/`) her PR'da
 `tests/test_bul.py` ile de sınanır (`.github/workflows/sinama.yml`); orada `node` yoksa sınama hata verir.

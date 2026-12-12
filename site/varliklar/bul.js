@@ -110,8 +110,11 @@
   }
 
   // ------------------------------------------------------------ yanıt kartları
+  // Her kart adlandırılmış bir gruptur (role="group"; adını sayfaya yerleştirilirken başlık paragraflarından alır, adlandir()).
+  // Sonuç simgeleri (✓ ✕) aria-hidden'dır: sonucu başlığın kendi sözcükleri söyler, renk de tek başına taşımaz.
+  function simge(c) { return '<span aria-hidden="true">' + c + '</span> '; }
   function kart(sinif, govde, eylemler) {
-    var h = '<div class="yanit ' + (sinif || '') + '">' + govde;
+    var h = '<div class="yanit ' + (sinif || '') + '" role="group">' + govde;
     if (eylemler && eylemler.length) h += '<div class="eylemler">' + eylemler.map(function (e, i) {
       return '<a class="dugme' + (i ? '' : ' ana') + '" href="' + esc(e[1]) + '">' + esc(e[0]) + '</a>'; }).join('') + '</div>';
     return { html: h + '</div>', href: eylemler && eylemler.length ? eylemler[0][1] : null, sinif: sinif || '' };
@@ -173,7 +176,7 @@
         sec = bu[0][1];
         if (bu.length > 1) not = '<p>Sıra yazılmamış; bu tarihte bu numaranın ' + bu.length + ' mükerreri var, ilki açılıyor.</p>';
       }
-      if (sec) return kart('uyusur', '<p class="baslik">✓ Tarih ile sayı uyuşuyor</p><p>Sayı ' + n + ' · ' + mukAd(t, sec) + ' · ' + gunlu(t) + '</p><p>' +
+      if (sec) return kart('uyusur', '<p class="baslik">' + simge('✓') + 'Tarih ile sayı uyuşuyor</p><p>Sayı ' + n + ' · ' + mukAd(t, sec) + ' · ' + gunlu(t) + '</p><p>' +
         aileMetni(n, nb.muk) + '</p><p>Asıl sayı ' + n + ' başka bir günde yayımlandı: ' + gunlu(nb.tarih) + '.</p>' + not,
         [[n + ' ' + mukAd(t, sec) + ' sayfasını aç', sayiUrl(n, sec)]]);
     }
@@ -184,7 +187,7 @@
         if (k && k > b.muk) not = '<p>Bu numaranın ' + (b.muk ? b.muk + ' mükerreri var; ' + k + '. mükerrer listede yok.' : 'mükerreri yok.') + '</p>';
         else if (s.kSirasiz && b.muk > 1) not = '<p>Sıra yazılmamış; bu numaranın ' + b.muk + ' mükerreri var, ilki açılıyor.</p>';
         var h = k && k <= b.muk ? k : 0;
-        return kart('uyusur', '<p class="baslik">✓ Tarih ile sayı uyuşuyor</p><p>Sayı ' + n + (h ? ' · ' + mukAd(t, h) : '') + ' · ' + gunlu(t) + '</p><p>' +
+        return kart('uyusur', '<p class="baslik">' + simge('✓') + 'Tarih ile sayı uyuşuyor</p><p>Sayı ' + n + (h ? ' · ' + mukAd(t, h) : '') + ' · ' + gunlu(t) + '</p><p>' +
           aileMetni(n, b.muk) + '</p>' + not, [[n + (h ? ' ' + mukAd(t, h) : '') + ' sayfasını aç', sayiUrl(n, h)]]);
       }
     }
@@ -199,7 +202,7 @@
     } else if (b.tur === 'yok') { satirlar.push(nokta(t) + ' tarihinde yayım yok.'); eylem.push(['Bu günün sayfası', yol('/tarih/' + t + '/')]); }
     else if (b.tur === 'istisna') satirlar.push(nokta(t) + ' tarihinde yalnız ' + b.liste[0][0] + ' numaralı sayının mükerreri yayımlandı.');
     else satirlar.push(nokta(t) + ' listenin kapsamı dışında.');
-    return kart('uyusmaz', '<p class="baslik">✕ Tarih ile sayı uyuşmuyor</p>' + satirlar.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join(''), eylem);
+    return kart('uyusmaz', '<p class="baslik">' + simge('✕') + 'Tarih ile sayı uyuşmuyor</p>' + satirlar.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join(''), eylem);
   }
   function yilKarti(y, ay) {
     var ilk = +V.bas.slice(0, 4), son = +V.son.tarih.slice(0, 4);
@@ -346,17 +349,61 @@
   var V = JSON.parse(kaynak.textContent), R = kur(V), GUN_MS = 864e5;
 
   // ------------------------------------------------------------ sayfaya bağlama
+  // Ekran okuyucu duyuruları: sayfa başına tek canlı bölge (#duyuru, site/sablon/sayfa.html). Kartlar canlı bölgede durmaz;
+  // duyuruya yalnızca kısa bir özet yazılır, metni değişmedikçe yeniden yazılmaz (yine: aynı metni bir daha okut).
+  var duyuruKutu = document.getElementById('duyuru'), sonDuyuru = '', duyuruZaman;
+  function duyur(metin, yine) {
+    if (!duyuruKutu || (metin === sonDuyuru && !yine)) return;
+    sonDuyuru = metin;
+    clearTimeout(duyuruZaman);
+    if (!yine) { duyuruKutu.textContent = metin; return; }
+    duyuruKutu.textContent = '';
+    duyuruZaman = setTimeout(function () { duyuruKutu.textContent = metin; }, 60);
+  }
+  // görünen metin, aria-hidden parçalar (simgeler) olmadan
+  function okunan(el) {
+    var k = el.cloneNode(true), g = k.querySelectorAll('[aria-hidden="true"]');
+    for (var i = 0; i < g.length; i++) g[i].parentNode.removeChild(g[i]);
+    return k.textContent.replace(/\s+/g, ' ').trim();
+  }
+  // kartları yerleştirir; her kartın grup adı kendi başlık paragraflarıdır (aria-labelledby, sayfada tekil kimliklerle)
+  function yerlestir(kap, kartlar) {
+    kap.innerHTML = kartlar.map(function (k) { return k.html; }).join('');
+    adlandir(kap, kap.id);
+  }
+  function adlandir(kap, onek) {
+    var y = kap.querySelectorAll('.yanit');
+    for (var i = 0; i < y.length; i++) {
+      var b = y[i].querySelectorAll('.baslik'), idler = [];
+      for (var j = 0; j < b.length; j++) { b[j].id = onek + '-k' + (i + 1) + '-b' + (j + 1); idler.push(b[j].id); }
+      if (idler.length) y[i].setAttribute('aria-labelledby', idler.join(' '));
+    }
+  }
+  // «2 yanıt. İlki: Sayı 17863, 9 Kasım 1982 Salı.»
+  function ozet(kap) {
+    var y = kap.querySelectorAll('.yanit');
+    if (!y.length) return '';
+    var b = y[0].querySelectorAll('.baslik'), t = [];
+    for (var i = 0; i < b.length; i++) t.push(okunan(b[i]));
+    t = t.join('. ').replace(/ · /g, ', ');
+    return (y.length === 1 ? '1 yanıt: ' : y.length + ' yanıt. İlki: ') + t + (/[.!?]$/.test(t) ? '' : '.');
+  }
+  var DUYURU_BEKLE = 700;   // yazmaya bu kadar ara verilince özet okunur (kartlar 120 ms'de güncellenir)
   function bagla(form) {
-    var giris = form.querySelector('input[name="q"]'), kutu = document.getElementById('yanitlar'), son = [], zaman;
+    var giris = form.querySelector('input[name="q"]'), kutu = document.getElementById('yanitlar'), son = [], gosterilen = null, zaman, dz;
     if (!giris || !kutu) return;
-    function goster() { son = R.yanitlar(giris.value); kutu.innerHTML = son.map(function (k) { return k.html; }).join(''); }
-    giris.addEventListener('input', function () { clearTimeout(zaman); zaman = setTimeout(goster, 120); });
+    function goster() { clearTimeout(zaman); son = R.yanitlar(giris.value); gosterilen = giris.value; yerlestir(kutu, son); }
+    function bildir() { clearTimeout(dz); if (gosterilen !== giris.value) goster(); duyur(ozet(kutu)); }
+    giris.addEventListener('input', function () {
+      clearTimeout(zaman); zaman = setTimeout(goster, 120);
+      clearTimeout(dz); dz = setTimeout(bildir, DUYURU_BEKLE);
+    });
     form.addEventListener('submit', function (e) {
-      e.preventDefault(); goster();
+      e.preventDefault(); bildir();
       if (son.length && son[0].href) location.href = son[0].href;
     });
     var q = new URLSearchParams(location.search).get('q');
-    if (q) { giris.value = q; goster(); }
+    if (q) { giris.value = q; bildir(); }
   }
   var form = document.getElementById('bul');
   if (form) bagla(form);
@@ -365,10 +412,13 @@
   var df = document.getElementById('denetle');
   if (df) {
     var alan = document.getElementById('metin'), sonucKutu = document.getElementById('denetim'), bicimler = document.getElementById('bicimler');
-    var ETIKET = { uyusur: '✓ Uyuşuyor', uyusmaz: '✕ Uyuşmuyor', cozulemedi: '? Çözülemedi' };
+    var ETIKET = { uyusur: '<span aria-hidden="true">✓</span> Uyuşuyor', uyusmaz: '<span aria-hidden="true">✕</span> Uyuşmuyor',
+      cozulemedi: '<span aria-hidden="true">?</span> Çözülemedi' };
     df.addEventListener('submit', function (e) {
       e.preventDefault();
-      if (!alan.value.trim()) { sonucKutu.innerHTML = '<p class="ozet">Önce bir metin yapıştırın.</p>'; bicimler.hidden = true; return; }
+      if (!alan.value.trim()) {
+        sonucKutu.innerHTML = '<p class="ozet">Önce bir metin yapıştırın.</p>'; bicimler.hidden = true; duyur('Önce bir metin yapıştırın.', true); return;
+      }
       var ds = R.denetle(alan.value), say = { uyusur: 0, uyusmaz: 0, cozulemedi: 0 }, esc = R.esc;
       ds.forEach(function (d) { say[d.sonuc]++; });
       bicimler.hidden = ds.length > 0;
@@ -382,12 +432,16 @@
             '<blockquote class="alinti">' + esc(d.metin.replace(/\s+/g, ' ').trim()) + '</blockquote>' + d.kart.html +
             (d.kopya ? '<p class="satir"><code>' + esc(d.kopya) + '</code><button type="button" class="kopyala">Kopyala</button></p>' : '') + '</li>';
         }).join('') + '</ol>' : '<p class="ozet">Metinde Resmî Gazete atfı bulunamadı.</p>');
+      adlandir(sonucKutu, 'denetim');
+      duyur(okunan(sonucKutu.querySelector('.ozet')), true);
     });
   }
+  // «/»: arama kutusuna geç. Yazı alanlarında ve kısayol tuşlarıyla çalışmaz; görünür bir arama kutusu yoksa tuşu yutmaz.
   document.addEventListener('keydown', function (e) {
-    if (e.key !== '/' || /input|textarea|select/i.test((e.target || {}).tagName || '')) return;
+    var hedef = e.target || {};
+    if (e.key !== '/' || e.ctrlKey || e.metaKey || e.altKey || hedef.isContentEditable || /input|textarea|select/i.test(hedef.tagName || '')) return;
     var g = document.querySelector('#bul input[name="q"]') || document.getElementById('ust-q');
-    if (g) { e.preventDefault(); g.focus(); }
+    if (g && g.getClientRects().length) { e.preventDefault(); g.focus(); }
   });
 
   // akıllı 404: adresi çözümler; yayın günü ise sayı sayfasına gönderir (HTTP durumu 404 kalır; kalıcı bağlantı değildir)
@@ -404,7 +458,7 @@
       var parca = p.split('/').filter(Boolean).pop() || '';
       if (/\d/.test(parca)) kartlar = R.yanitlar(parca.replace(/_/g, ' '));
     }
-    if (kartlar.length) b404.innerHTML = kartlar.map(function (k) { return k.html; }).join('');
+    if (kartlar.length) { yerlestir(b404, kartlar); duyur(ozet(b404)); }
   }
 
   // tazelik: liste 7 günden eski ise uyarı (güncelleme tarihine göre; son sayının tarihine göre değil)
