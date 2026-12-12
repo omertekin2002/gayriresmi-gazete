@@ -263,6 +263,7 @@
   // sonu ya da başka bir ibare gelebilir: «Resmî Gazete'de 26/9/2004 tarihli ve 5237 sayılı Kanun» alınmaz.
   var A_ONCE = new RegExp(A_RG + ' *,? *(' + A_TARIH + ') *tarih(?:li|i|inde)?\\b *,? *(?:ve +)?(' + A_SAYI + ')(?: *\\(? *(' + A_MUK + ') *\\)?)? *' +
     "sayi(?:li)?\\b(?: *\\(? *(" + A_MUK + ") *\\)?)?(?= *(?:nusha|sayisi|sayid[ae]\\b|ile\\b|' *d[ae] +yayimlan|[.;!?)\\]»\"”]|$)| *" + A_RG + ')', 'g');
+  var A_KAPA = / *\)/y;
   function tarihParcalari(t) {
     var m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/) || t.match(/^(\d{1,2}) *[.\/-] *(\d{1,2}) *[.\/-] *(\d{4})$/);
     if (m) return m[1].length === 4 ? [m[1], +m[2], +m[3]] : [m[3], +m[2], +m[1]];
@@ -282,8 +283,10 @@
         d[3].forEach(function (g) { if (!muk && m[g]) muk = m[g]; });
         if (d[4] && m[d[4]]) muk = 'M' + m[d[4]];
         else if (muk) muk = (mk = muk.match(/^\d/)) ? 'M' + mk[0] : 'mükerrer';
-        var t = tarihParcalari(m[d[1]]);
-        bul.push({ i: m.index, j: m.index + m[0].length,
+        var t = tarihParcalari(m[d[1]]), uc = m.index + m[0].length, ac = m[0].split('(').length - m[0].split(')').length, kp;
+        // ayraç açan atıf kapanış ayracını da alır: «Resmî Gazete (12.10.2004, 25611)»; atıftan önce açılmış ayraç alınmaz
+        while (ac-- > 0) { A_KAPA.lastIndex = uc; if (!(kp = A_KAPA.exec(f))) break; uc += kp[0].length; }
+        bul.push({ i: m.index, j: uc,
           atif: iki(t[2]) + '.' + iki(t[1]) + '.' + t[0] + '/' + (+m[d[2]]) + (muk ? ' ' + muk : '') });
       }
     });
@@ -312,8 +315,22 @@
       return { bas: a.bas, son: a.son, metin: a.metin, atif: a.atif, sonuc: sonuc, kart: k, kopya: kopya };
     });
   }
+  // yapıştırılan metin, denetle() sonuçlarıyla işaretlenmiş güvenli HTML olarak: her parça esc() ile kaçırılır, satır sonları
+  // metinde kalır (CSS white-space: pre-wrap). n. atıfın işareti (#isaret-n) sonuç listesindeki satırına (#atif-n) bağlanır;
+  // sonuç renkten başka bir simgeyle ve ekran okuyucuya yazıyla da verilir.
+  var SONUC_AD = { uyusur: 'uyuşuyor', uyusmaz: 'uyuşmuyor', cozulemedi: 'çözülemedi' }, SIMGE = { uyusur: '✓', uyusmaz: '✕', cozulemedi: '?' };
+  function isaretle(metin, ds) {
+    var s = String(metin), h = '', i = 0;
+    ds.forEach(function (d, n) {
+      n++;
+      h += esc(s.slice(i, d.bas)) + '<a class="isaret ' + d.sonuc + '" id="isaret-' + n + '" href="#atif-' + n + '">' + esc(s.slice(d.bas, d.son)) +
+        '<span class="isaret-simge" aria-hidden="true">' + SIMGE[d.sonuc] + '</span><span class="gizli"> (' + n + '. atıf: ' + SONUC_AD[d.sonuc] + ')</span></a>';
+      i = d.son;
+    });
+    return h + esc(s.slice(i));
+  }
 
-  return { katla: katla, cozumle: cozumle, yanitlar: yanitlar, ayikla: ayikla, denetle: denetle, gunBilgisi: gunBilgisi, sayiTarihi: sayiTarihi,
+  return { katla: katla, cozumle: cozumle, yanitlar: yanitlar, ayikla: ayikla, denetle: denetle, isaretle: isaretle, gunBilgisi: gunBilgisi, sayiTarihi: sayiTarihi,
     tarihKarti: tarihKarti, sayiKarti: sayiKarti, yilKarti: yilKarti, sayiUrl: sayiUrl, utc: utc, nokta: nokta, bugunIst: bugunIst, esc: esc };
   }
 
@@ -350,8 +367,12 @@
       ds.forEach(function (d) { say[d.sonuc]++; });
       bicimler.hidden = ds.length > 0;
       sonucKutu.innerHTML = (ds.length ? '<p class="ozet">' + ds.length + ' atıf bulundu: ' + say.uyusur + ' uyuşuyor, ' + say.uyusmaz + ' uyuşmuyor, ' +
-        say.cozulemedi + ' çözülemedi.</p><ol class="denetim-liste">' + ds.map(function (d) {
-          return '<li class="denetim-satir ' + d.sonuc + '"><p class="hukum"><b>' + ETIKET[d.sonuc] + '</b> <code>' + esc(d.atif) + '</code></p>' +
+        say.cozulemedi + ' çözülemedi.</p><figure class="isaretli"><figcaption class="kucuk">Metniniz; bulunan atıflar işaretli (✓ uyuşuyor, ✕ uyuşmuyor, ' +
+        '? çözülemedi). İşaretlenmemiş bir atıf görürseniz onu <a href="' + esc(V.onek) + '/ara/">Ara</a> sayfasında tek başına arayabilirsiniz.</figcaption>' +
+        '<div class="isaretli-metin">' + R.isaretle(alan.value, ds) + '</div></figure><ol class="denetim-liste">' + ds.map(function (d, n) {
+          n++;
+          return '<li class="denetim-satir ' + d.sonuc + '" id="atif-' + n + '" tabindex="-1"><p class="hukum"><b>' + ETIKET[d.sonuc] + '</b> <code>' + esc(d.atif) +
+            '</code> <a class="geri" href="#isaret-' + n + '">Metindeki yeri<span class="gizli"> (' + n + '. atıf)</span></a></p>' +
             '<blockquote class="alinti">' + esc(d.metin.replace(/\s+/g, ' ').trim()) + '</blockquote>' + d.kart.html +
             (d.kopya ? '<p class="satir"><code>' + esc(d.kopya) + '</code><button type="button" class="kopyala">Kopyala</button></p>' : '') + '</li>';
         }).join('') + '</ol>' : '<p class="ozet">Metinde Resmî Gazete atfı bulunamadı.</p>');
