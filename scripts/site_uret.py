@@ -520,8 +520,9 @@ class Site:
         v = self.v
         a = v.asil[-2]
         t, n = O.tarih_nokta(a.tarih), a.sayi
-        return [f'{t} tarihli ve {n} sayılı Resmî Gazete', f'RG {t}/{n}', f'R.G. {t} - {n}', f'Resmî Gazete Tarihi: {t} Sayısı: {n}',
-                f'RG {t}/{n} M1', f'{t} tarihli ve {n} sayılı Mükerrer Resmî Gazete']
+        return [f'{t} tarihli ve {n} sayılı Resmî Gazete', f"Resmî Gazete'nin {t} tarihli ve {n} sayılı nüshası", f'RG {t}/{n}',
+                f'RG: {t}, S. {n}', f'R.G. {t} - {n}', f'Resmî Gazete Tarihi: {t} Sayısı: {n}', f'RG {t}/{n} M1',
+                f'RG {t}/{n} Mük.', f'{t} tarihli ve {n} sayılı Mükerrer Resmî Gazete']
 
     def denetle_sayfasi(self):
         govde = self.sablon_govde('denetle.html', dipnot=h(DIPNOT),
