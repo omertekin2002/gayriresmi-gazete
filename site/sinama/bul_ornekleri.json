@@ -111,5 +111,8 @@
   {"q": "1982-11-09 863", "sinif": "uyusmaz", "ilk_baglanti": "/sayi/863/", "icermez": ["numarası"], "not": "ISO tarihin günü arkasındaki numarayla birleştirilmez"},
   {"q": "RG 25.611-12-10-2004", "sinif": "uyusur", "ilk_baglanti": "/sayi/25611/", "not": "tarih önce ayrılır: birleşen numara tarih oluşturmaz"},
   {"q": "RG 12/10/04/25.611", "sinif": "uyusur", "ilk_baglanti": "/sayi/25611/", "icerir": ["25.611 numarası 25611 olarak okundu."]},
-  {"q": "5.237 sayılı Kanun; RG 5237", "kart_sayisi": 2, "ilk_baglanti": "/sayi/5237/", "icermez": ["olarak okundu"], "not": "kanun numarasının yazımı gazete sayısının notuna geçmez"}
+  {"q": "5.237 sayılı Kanun; RG 5237", "kart_sayisi": 2, "ilk_baglanti": "/sayi/5237/", "icermez": ["olarak okundu"], "not": "kanun numarasının yazımı gazete sayısının notuna geçmez"},
+  {"q": "RG 19.09.1923/25\t611", "kart_sayisi": 1, "sinif": "uyusur", "ilk_baglanti": "/sayi/25/", "icermez": ["/sayi/25611/", "numarası"], "not": "sekme binlik ayırıcı değildir"},
+  {"q": "RG 19.09.1923/25 5237 sayılı Kanun 611. madde", "sinif": "uyusur", "ilk_baglanti": "/sayi/25/", "icermez": ["/sayi/25611/", "olarak okundu"], "not": "kaldırılan kanun ibaresinin iki yanındaki sayılar birleşmez"},
+  {"q": "RG 12.10.2004/25611; 25.611", "sinif": "uyusur", "ilk_baglanti": "/sayi/25611/", "icermez": ["olarak okundu"], "not": "not yalnızca seçilen numara gruplu yazılmışsa"}
 ]

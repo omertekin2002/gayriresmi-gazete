@@ -180,12 +180,12 @@ class Cozumleyici:
                           r"(?= *(?:nusha|sayisi|sayid[ae]\b|ile\b|' *d[ae] +yayimlan|[.;!?)\]»\"”]|\Z)| *" + _A_RG + ')')
         # cozumle(): «[<tarih> tarihli ve] 5237 sayılı [Türk Ceza] Kanunu», «2004/7 sayılı Genelge» → 1. grup önceki karakter (tarihin
         # yılı ya da «RG tarih/sayı» numarası mevzuat numarası sayılmasın diye rakam, harf, «.», «/», «-» olamaz), 2. grup mevzuatın numarası
-        self.r_mevzuat_no = _re(r'(^|[^\w./-])(?:(?:' + tarih + r') *tarih(?:li|i)?\b *,? *(?:ve +)?)?((?:\d{4} */ *)?(?:' + _A_GRUP + r'|\d+)) *sayili +(?:(?!resmi\b|rg\b|gazete)[a-z]+ +){0,6}?'
+        self.r_mevzuat_no = _re(r'(^|[^\w./-])(?:(?:' + tarih + r') *tarih(?:li|i)?\b *,? *(?:ve +)?)?((?:\d{4} */ *)?(?:' + _M_GRUP + r'|\d+)) *sayili +(?:(?!resmi\b|rg\b|gazete)[a-z]+ +){0,6}?'
                                 r'(?:kanun|khk|cbk|bkk|karar|yonetmeli[gk]|teblig|genelge)[a-z]*\b')
         # cozumle(): etiketi önce gelen mevzuat numarası («Kanun Numarası : 5237», «KHK No: 375», «Karar Sayısı : 2004/7»; bul.js
         # MEVZUAT_ETIKET), kanunun kabul tarihi (KABUL_TARIHI) ve Düstur'un tertip/cilt numaraları (DUSTUR) sorgudan çıkarılır
         self.r_mevzuat_etiket = _re(r'\b(?:kanun|khk|kararname|cbk|karar|bkk|yonetmeli[gk]|teblig|genelge)(?:u|si|i)? +(?:numarasi|no|sayisi)\b *\.? *:? *'
-                                    r'((?:\d{4} */ *)?(?:' + _A_GRUP + r'|\d+))(?!\d| *[./-] *\d| *(?:\. *)?(?:' + ay_re + '))')
+                                    r'((?:\d{4} */ *)?(?:' + _M_GRUP + r'|\d+))(?!\d| *[./-] *\d| *(?:\. *)?(?:' + ay_re + '))')
         self.r_kabul_tarihi = _re(r'kabul +tarihi *:? *(?:' + tarih + ')')
         self.r_tarih_ay_tam = _re(r'^(\d{1,2}) *(?:\. *)?(' + ay_re + r')[a-z]* *,? *(\d{4})\Z')
 
@@ -278,7 +278,7 @@ class Cozumleyici:
     # ------------------------------------------------------------------- ayrıştırıcı (bul.js cozumle())
     def cozumle(self, ham):
         V = self.V
-        q, s = katla(ham), {'ham': ham}
+        q, s = katla(grup_isaretle(ham)), {'ham': ham}
         if not q:
             return s
         if _MEVZUAT.search(q):
@@ -331,18 +331,19 @@ class Cozumleyici:
                             alt = [int(m[5]), int(m[2]), int(m[4])]
         if m and t:
             kalan = q.replace(m[0], m[1] + ' ' if kisa is not None else ' ', 1)
-        # binlik ayırıcılı numara tarih ayrıldıktan sonra, kalan kısımda birleştirilir; gruplar: birleşen numara → yazıldığı biçim
-        gruplar = {}
+        # işaretli binlik grupları tarih ayrıldıktan sonra, kalan kısımda birleştirilir; ilk: her numaranın kalan kısımdaki ilk yazılışı
+        # (gruplu yazıldıysa «25.611», düz yazıldıysa ''): not, seçilen numaranın kendi yazılışına bağlıdır
+        yazilis, kayma = {}, [0]
 
-        def grupla(g):
-            i, k = g.start(), g.string
-            # tarihin ya da daha uzun bir sayının parçası: «1.12.345», «123.456», «01/05/27 588»
-            if i and (k[i - 1] in _RAKAMLAR or (k[i - 1] == '.' and i > 1 and k[i - 2] in _RAKAMLAR) or _TARIH_ONU.search(k, 0, i)):
-                return g[0]
-            gruplar.setdefault(int(g[1] + g[2]), g[0])
-            return g[1] + g[2]
+        def birlestir(g):
+            yazilis[g.start() - kayma[0]] = g[1] + ('.' if g[2] == '\x01' else ' ') + g[3]
+            kayma[0] += 1
+            return g[1] + g[3]
 
-        kalan = _GRUPLU.sub(grupla, kalan)
+        kalan = _ISARET.sub(' ', _ISARETLI.sub(birlestir, kalan))
+        ilk = {}
+        for x in _RAKAM.finditer(kalan):
+            ilk.setdefault(int(x[0]), yazilis.get(x.start(), ''))
         rumi = V['rumi']
         if t:
             if kisa is not None:
@@ -400,8 +401,8 @@ class Cozumleyici:
         sayilar = [x for x in map(int, _RAKAM.findall(kalan)) if 0 < x < 1e6]
         if sayilar:
             s['n'] = sayilar[0]
-            if s['n'] in gruplar:
-                s['grup'] = gruplar[s['n']]
+            if ilk.get(s['n']):
+                s['grup'] = ilk[s['n']]
         if len(sayilar) > 1 and not t:
             s['fazla'] = sayilar[1:]
         if s.get('adaylar') and s.get('n'):
@@ -715,12 +716,25 @@ _MUK_BOLU = _re(r'^\s*(\d{1,5})\s*/\s*(\d)\s*\Z')
 _RAKAM = _re(r'\d+')
 _RAKAM_DISI = _re(r'\D')
 _RAKAMLAR = '0123456789'
-# binlik ayırıcılı numara (bul.js GRUPLU): 1–2 hane, tek «.» ya da boşluk, tam üç hane; arkasından rakam, «.rakam» ya da « üç hane»
-# gelmez (tek grup). cozumle() tarihi ayırdıktan sonra kalan kısımda birleştirir; önünde rakam, «rakam.» ya da aynı ayırıcıyla iki
-# parça (_TARIH_ONU: ayrılmamış ikinci bir tarih, «… 01/05/27 588») olan grup birleştirilmez.
-_GRUPLU = _re(r'(\d{1,2})[. ](\d{3})(?!\d|\.\d| \d{3}(?!\d))')
-_MEVZUAT_AYIRICI = re.compile('[ .]')
-_TARIH_ONU = _re(r'\d{1,2}\s*([./-])\s*\d{1,2}\s*\1\s*\Z')
+# binlik ayırıcılı numara (bul.js GRUPLU, grupIsaretle()): 1–2 hane, tek «.», boşluk, U+00A0 ya da U+202F, tam üç hane; arkasından
+# rakam, «.rakam» ya da «ayırıcı + üç hane» gelmez (tek grup). Ayırıcı özgün sorguda denetlenir (katlama sekmeyi, satır sonunu, iki
+# boşluğu tek boşluğa indirir) ve katlamadan önce bir işarete çevrilir («.» → U+0001, boşluk → U+0002). İşaret rakam da tarih
+# ayırıcısı da değildir: tarih işaretli sorgudan ayrılır, birleşen numara tarih oluşturamaz; mevzuat numarası işaretli grubu tanır.
+_GRUPLU = re.compile('(\\d{1,2})([. \xa0\u202f])(\\d{3})(?!\\d|\\.\\d|[ \xa0\u202f]\\d{3}(?!\\d))', re.ASCII)
+_M_GRUP = r'\d{1,2}[\x01\x02]\d{3}'
+_ISARETLI = re.compile(r'(\d{1,2})([\x01\x02])(\d{3})', re.ASCII)
+_ISARET = re.compile('[\x01\x02]')
+_MEVZUAT_AYIRICI = re.compile('[ \x01\x02]')
+
+
+def grup_isaretle(ham):
+    """bul.js grupIsaretle(): geçerli binlik ayırıcısı işarete çevrilir; daha uzun bir sayının ya da tarihin parçası çevrilmez."""
+    def isaretle(g):
+        i, h = g.start(), g.string
+        if i and (h[i - 1] in _RAKAMLAR or (h[i - 1] == '.' and i > 1 and h[i - 2] in _RAKAMLAR)):
+            return g[0]
+        return g[1] + ('\x01' if g[2] == '.' else '\x02') + g[3]
+    return _GRUPLU.sub(isaretle, str(ham))
 
 
 # ----------------------------------------------------------------------------- varsayılan veri ve kök adres

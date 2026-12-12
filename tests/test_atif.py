@@ -54,6 +54,8 @@ EK_GIRDILER = [
     '09 . 11 . 82 / 17.863', 'RG 9/11/82/17.863', '1/5/27/588', 'RG 12/10/04/25.611', '12/10/2004/25.611',
     '12-10-2004-25.611', '1.5.27.588', '2004-10-12/25.611', '01/05/27 25.611', 'RG 25.611-12-10-2004', '5.237 sayılı Kanun; RG 5237',
     '12.10.2004 tarihli ve 01/05/27 588', '25.611 12.10.2004', '5 237 sayılı Kanun', 'Kanun Numarası : 5 237',
+    'RG 19.09.1923/25\t611', 'RG 19.09.1923/25 5237 sayılı Kanun 611. madde', 'RG 12.10.2004/25611; 25.611', 'RG 12.10.2004/25.611; 25611',
+    '25\u00a0\u00a0611', '5\u00a0237 sayılı Kanun', '1.5.27\u00a0588', '25.611\u00a0000', '25\u202f611\u202f000', 'x25.611', 'İ25.611',
 ]
 # Metin denetimi (ayikla, denetle) için ek girdiler: Unicode boşluklar, satır sonları, İ/ı, ekler, ayrık yazılmış işaretler,
 # astral karakterler (JavaScript yerleri UTF-16 birimiyle sayar: onlarda yalnızca alıntılar karşılaştırılır).
@@ -373,6 +375,16 @@ class Beklentiler(Ortak):
         # not yalnızca kullanılan numara gruplu yazılmışsa: kanun numarasının yazımı gazete sayısına geçmez
         self.assertEqual(c('5.237 sayılı Kanun; RG 5237'), {'ham': '5.237 sayılı Kanun; RG 5237', 'mevzuat': True, 'mevzuatNo': '5237', 'n': 5237})
         self.assertNotIn('numarası 5237 olarak okundu.', [x for y in self.R.yanitlar('5.237 sayılı Kanun; RG 5237') for x in y['satirlar']])
+        self.assertNotIn('grup', c('RG 12.10.2004/25611; 25.611'))   # seçilen numara düz yazılmış: not yok
+        self.assertEqual(c('RG 12.10.2004/25.611; 25611')['grup'], '25.611')
+        # ayırıcı özgün sorguda denetlenir: sekme, iki boşluk, ince boşluk ya da kaldırılan bir kanun ibaresinin bıraktığı boşluk
+        # binlik ayırıcı değildir
+        for q in ('RG 19.09.1923/25\t611', 'RG 19.09.1923/25  611', 'RG 19.09.1923/25\u2009611', 'RG 19.09.1923/25\n611',
+                  'RG 19.09.1923/25 5237 sayılı Kanun 611. madde'):
+            with self.subTest(q=q):
+                s = c(q)
+                self.assertEqual((s['tarih'], s['n'], 'grup' in s), ('1923-09-19', 25, False))
+                self.assertEqual(self.R.yanitlar(q)[0]['sinif'], 'uyusur')
         # kartlar: not kartın sonunda; listenin sonrasındaki numara için o numaranın yanıtı
         y = self.R.yanitlar('RG 12.10.2004/25.611')
         self.assertEqual([(x['sinif'], x['href'], x['notlar']) for x in y], [('uyusur', '/sayi/25611/', ['25.611 numarası 25611 olarak okundu.'])])
