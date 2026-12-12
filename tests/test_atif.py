@@ -38,6 +38,12 @@ EK_GIRDILER = [
     '5237 sayılı Kanun 31.02.2001', '5237 sayılı Kanun RG 09.07.2018/30473 M2', '5237 sayılı Kanun 1982', 'son 5237 sayılı Kanun',
     '5237 sayılı Mükerrer Resmî Gazete', '2019/12 sayılı Cumhurbaşkanlığı Genelgesi', 'RG 12.10.2004/25611 sayılı Kanun',
     '12/10/2004 tarihli ve 25611 sayılı Resmî Gazete ile 5237 sayılı Kanun',
+    # issue #29: iki haneli yıllar
+    '09/11/82', '11/09/82', '1/13/82', '13/1/82', '31.02.82', '31.02.82/17863', '29.02.24', '29.02.24/1', '00.01.01', '01.01.00/22512',
+    '1.1.21', '1.1.21/1', '7.2.21/1', '7.2.21', '12.10.04 Salı', '12.10.04 Pazartesi 25611', '12.10.04/25611 M1', '12.10.04/25611 mükerrer',
+    '17863/1/12', '1.2.3', '1.2.33', '12.10.04.2005', 'RG 12.10.04/25611 sayılı Kanun', '26/9/04 tarihli ve 5237 sayılı Kanun', '5/3/21',
+    '5/3/21/31411', '5/3/21/99999', '15.07.21/99999', '15.07.21 M1', '01.05.27 588 M1', '30473/3 12.10.04', '9 - 11 - 82 / 17863', '1.5.27',
+    'RG 9.11.82 / 17863 / M1', '12.10.04/12', '33452 15.07.21',
 ]
 # Metin denetimi (ayikla, denetle) için ek girdiler: Unicode boşluklar, satır sonları, İ/ı, ekler, ayrık yazılmış işaretler,
 # astral karakterler (JavaScript yerleri UTF-16 birimiyle sayar: onlarda yalnızca alıntılar karşılaştırılır).
@@ -64,6 +70,11 @@ EK_METINLER = [
     # issue #21: ayraç açan atıf kapanış ayracını da alır; atıftan önce açılan ayraç alınmaz
     'Resmî Gazete (12.10.2004, 25611 (Mükerrer))', 'Resmî Gazete ( 12.10.2004 , 25611 \n)', 'RG (12.10.2004, 25611 M1) )',
     'RG (12.10.2004/25611', 'RG 12.10.2004/25611)', 'Resmî Gazete (( 12.10.2004, 25611))', '😀 Resmî Gazete (12.10.2004, 25611)',
+    # issue #29: iki haneli yıllar
+    'RG 12-10-04-25611', 'Resmî Gazete (12.10.04, 25611)', "Resmî Gazete'nin 12.10.04 tarihli ve 25611 sayılı nüshasında", 'RG 15.07.21/31542',
+    'RG 01.01.21/1', 'RG 31.02.82/1', 'RG 12.10.04, s. 3', '12.10.04 tarihli ve 25611 sayılı', 'RG 15.07.21/99999', 'RG 15.07.21/123 M1',
+    'RG 01.05.27/588 M1', 'RG 9.11.82 - 17863 sayılı Kanun', '12/10/04 tarihli ve 25611 (Mükerrer) sayılı Resmî Gazete', 'RG 12.10.004/25611',
+    'RG T: 12.10.04 S: 25611', '(RG: 12.10.04, S. 25611)',
 ]
 # issue #27: denetim_csv()/denetimCsv() için elle kurulmuş denetim sonuçları. ayikla() bunları üretemez (alıntı hep bir tarih ya da
 # ibareyle başlar; «"», satır sonu ya da formül işareti taşımaz); tırnaklama ve formül koruması yine de iki dilde aynı sınanır.
@@ -176,6 +187,39 @@ class Beklentiler(Ortak):
         self.assertEqual(self.R.cozumle('01.01.0099'), {'ham': '01.01.0099', 'gecersiz': True})
         self.assertEqual(self.R.cozumle('01.01.0999/5'), {'ham': '01.01.0999/5', 'tarih': '0999-01-01', 'n': 5})
         self.assertEqual(self.R.cozumle('17863 mükerrer'), {'ham': '17863 mükerrer', 'k': 1, 'kSirasiz': True, 'n': 17863})
+
+    def test_iki_haneli_yil(self):
+        # issue #29: «gg.aa.yy» tarihi listenin kapsamındaki okumalara açılır; gün ya da ay sayı numarası sayılmaz
+        c = self.R.cozumle
+        self.assertEqual(c('RG 09.11.82/17863'), {'ham': 'RG 09.11.82/17863', 'kisa': '82', 'tarih': '1982-11-09', 'n': 17863})
+        self.assertEqual(c('12.10.04'), {'ham': '12.10.04', 'kisa': '04', 'tarih': '2004-10-12'})
+        self.assertEqual(c('15.07.21'), {'ham': '15.07.21', 'kisa': '21', 'tarih': '2021-07-15', 'adaylar': ['2021-07-15', '1921-07-15']})
+        self.assertEqual(c('RG 15.07.21/31542')['tarih'], '2021-07-15')
+        s = c('RG 15.07.21/123')   # ikisi de uyuşmuyor: 123'ün tarihine (1925) yakın olan
+        self.assertEqual((s['tarih'], s.get('denendi')), ('1921-07-15', True))
+        self.assertEqual(c('15.07.21/99999')['tarih'], '2021-07-15')   # numara listede yok: en geç okuma
+        self.assertEqual(c('5/3/90'), {'ham': '5/3/90', 'kisa': '90', 'tarih': '1990-03-05', 'alt': '1990-05-03'})
+        self.assertEqual(c('31.02.82'), {'ham': '31.02.82', 'kisa': '82', 'gecersiz': True})
+        # iki haneli yıl dışındaki biçimler değişmez
+        for q, n in (('30473/3', 30473), ('17863', 17863), ('RG 5237', 5237), ('588 M1', 588), ('17863/1/12', 17863)):
+            with self.subTest(q=q):
+                self.assertNotIn('kisa', c(q))
+                self.assertEqual(c(q)['n'], n)
+        self.assertEqual(c('11.1982'), {'ham': '11.1982', 'ay': [1982, 11]})
+        # kartlar
+        y = self.R.yanitlar('RG 09.11.82/17863')
+        self.assertEqual((len(y), y[0]['sinif'], y[0]['href'], y[0]['notlar']), (1, 'uyusur', '/sayi/17863/', ['82 yılı 1982 olarak okundu.']))
+        y = self.R.yanitlar('15.07.21')
+        self.assertEqual([(x['tur'], x['tarih']) for x in y], [('tarih', '2021-07-15'), ('tarih', '1921-07-15')])
+        self.assertEqual(y[1]['notlar'], ['21 yılı 1921 olarak okundu; 2021 olarak da okunabilir.'])
+        y = self.R.yanitlar('RG 15.07.21/123')[0]
+        self.assertEqual((y['sinif'], y['atif_tarihi']), ('uyusmaz', '1921-07-15'))
+        self.assertIn('21 yılı 1921 ve 2021 olarak denendi; ikisi de 123 sayısıyla uyuşmuyor. '
+                      'Sayının kendi tarihine yakın olan 1921 okumasıyla karşılaştırıldı.', y['notlar'])
+        # metin: atıf, çözülen dört haneli yılla yazılır; iki okuma da uyuşmuyorsa yazıldığı gibi kalır
+        self.assertEqual([x['atif'] for x in self.R.ayikla('RG 09.11.82/17863 ve RG 15.07.21/123, RG 15.07.21/31542 M1')],
+                         ['09.11.1982/17863', '15.07.21/123', '15.07.2021/31542 M1'])
+        self.assertEqual(self.R.ayikla('12.10.04 tarihli ve 25611 sayılı'), [])   # Resmî Gazete ibaresi yok
 
     def test_mevzuat_numarasi(self):
         # issue #23: «sayılı» + kanun/karar sözüyle etiketlenen numara (ve ona ait tarih) Resmî Gazete'nin sayısı ya da tarihi değildir

@@ -119,7 +119,12 @@ bir isteğe yazılmaz (sayfa bunu da söyler). Çıkarıcı `site/varliklar/bul.
 (ör. «RG: 12.10.2004, S. 25611», «Resmî Gazete (12.10.2004, 25611)»), ibare önce gelen düzyazıda «Resmî Gazete'nin <tarih>
 tarih(li) ve <sayı> sayı(lı) nüshasında». «S.» yalnızca büyük harfle «sayı» okunur; küçük «s.» sayfadır. İbare önce gelen
 düzyazıda sayıdan sonra yalnızca «nüsha…», «sayısında», «ile», «'de yayımlanan», kapanış noktalaması, metnin sonu ya da başka
-bir ibare gelebilir. Böylece «… tarihli ve 5237 sayılı Kanun» gibi kanun ve karar atıfları alınmaz. Atıf bulunamazsa sayfa
+bir ibare gelebilir. Böylece «… tarihli ve 5237 sayılı Kanun» gibi kanun ve karar atıfları alınmaz. Tarihin yılı iki
+haneli de olabilir («RG 09.11.82/17863», issue #29): yıl, listenin kapsamındaki (ilk sayının yılından son sayının yılına)
+okumalara açılır (82 → 1982, 04 → 2004; 21 → 1921 ya da 2021), numarayla uyuşan okuma seçilir ve atıf dört haneli yılla
+yazılır; hiçbir okuma uyuşmazsa yıl yazıldığı gibi kalır. Arama kutusu (`cozumle()`) aynı kuralla okur: gün ya da ay hiçbir
+zaman sayı numarası sayılmaz, kart yılın nasıl okunduğunu söyler, numara yoksa ve iki okuma da kapsamdaysa ikisini de
+gösterir; hiçbir okuma uyuşmazsa numaranın kendi tarihine yakın okumayla karşılaştırır ve denenen okumaları yazar. Atıf bulunamazsa sayfa
 tanınan biçimleri listedeki gerçek bir sayıyla gösterir (`site_uret.py` `denetle_bicimleri()`). Her satır ilk yanıt kartının sınıfını (✓ uyuşuyor, ✕ uyuşmuyor)
 gösterir; tarihi de sayısı da listenin sonrasında kalan ya da istediği mükerrer listede bulunmayan atıf «çözülemedi» sayılır.
 Bir atıf ayraç açtıysa («Resmî Gazete (12.10.2004, 25611)») alıntı kapanış ayracını da alır; atıftan önce açılmış ayraç alınmaz.
