@@ -121,8 +121,14 @@ tarih(li) ve <sayı> sayı(lı) nüshasında». «S.» yalnızca büyük harfle 
 düzyazıda sayıdan sonra yalnızca «nüsha…», «sayısında», «ile», «'de yayımlanan», kapanış noktalaması, metnin sonu ya da başka
 bir ibare gelebilir. Böylece «… tarihli ve 5237 sayılı Kanun» gibi kanun ve karar atıfları alınmaz. Atıf bulunamazsa sayfa
 tanınan biçimleri listedeki gerçek bir sayıyla gösterir (`site_uret.py` `denetle_bicimleri()`). Her satır ilk yanıt kartının sınıfını (✓ uyuşuyor, ✕ uyuşmuyor)
-gösterir; tarihi de sayısı da listenin sonrasında kalan ya da istediği mükerrer listede bulunmayan atıf «çözülemedi» sayılır. Örnekler `site/sinama/metin_ornekleri.json`;
-derleme kapısı (`js_sinamalari`) ve `tests/test_atif.py` ikisini de sınar. Sayfa site haritasındadır.
+gösterir; tarihi de sayısı da listenin sonrasında kalan ya da istediği mükerrer listede bulunmayan atıf «çözülemedi» sayılır.
+Bir atıf ayraç açtıysa («Resmî Gazete (12.10.2004, 25611)») alıntı kapanış ayracını da alır; atıftan önce açılmış ayraç alınmaz.
+Listenin üstünde yapıştırılan metnin kendisi gösterilir (`isaretle()`): bulunan her atıf, sonucuna göre işaretlenir (çizgi
+biçimi düz / dalgalı / noktalı ve ✓ ✕ ? simgesi; ekran okuyucuya sonuç yazıyla) ve listedeki satırına bağlanır (`#isaret-n` ↔
+`#atif-n`; adrese yalnızca bu çapa girer). Metindeki her parça kaçırılır, metin HTML olarak yorumlanmaz; satır sonları ve
+boşluklar korunur. Okur böylece işaretlenmemiş bir atfı görüp Ara sayfasında tek başına arayabilir. Örnekler
+`site/sinama/metin_ornekleri.json` (isteğe bağlı `alinti`: beklenen alıntılar); derleme kapısı (`js_sinamalari`, işaretli
+metin için `isaret_denetimi`) ve `tests/test_atif.py` ikisini de sınar. Sayfa site haritasındadır.
 
 Derleme kapılarından biri (JavaScript ayrıştırıcı örnekleri) `node` ister; GitHub'ın ubuntu çalıştırıcılarında var. `node`
 bulunmayan bir makinede bu kapı atlanır ve rapor bunu söyler. Aynı örnekler (`site/sinama/`) her PR'da

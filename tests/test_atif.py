@@ -55,6 +55,9 @@ EK_METINLER = [
     'Resmî Gazete 12.10.2004 tarihli ve 25611 sayılı Mükerrer Resmî Gazete', "Resmî Gazete'nin 12.10.2004 tarihli ve 25611 sayılı Resmî Gazete'de",
     'RG 01.05.1927/588 Mük.', 'RG 09.07.2018/30473 2. Mük', 'RG 12.10.2004/25611 Mükellef', 'ﬁ RG: 12.10.2004, S. 25611',
     'Resmi Gazete (12.10.2004, 25611) ve (RG: 09.11.1982, S. 17863) ile Resmî Gazete\'de 26/9/2004 tarihli ve 5237 sayılı Kanun.',
+    # issue #21: ayraç açan atıf kapanış ayracını da alır; atıftan önce açılan ayraç alınmaz
+    'Resmî Gazete (12.10.2004, 25611 (Mükerrer))', 'Resmî Gazete ( 12.10.2004 , 25611 \n)', 'RG (12.10.2004, 25611 M1) )',
+    'RG (12.10.2004/25611', 'RG 12.10.2004/25611)', 'Resmî Gazete (( 12.10.2004, 25611))', '😀 Resmî Gazete (12.10.2004, 25611)',
 ]
 KATLA_EK = ['İstanbul', 'ÂÎÛ âîû', 'Ǆ', 'ﬁ', 'a҃b', 'x   y', '﻿abc﻿', 'Ö', "Ankara’da 'nin"]
 
@@ -160,6 +163,8 @@ class Beklentiler(Ortak):
                 metin = '\n'.join(x for d in ds for x in d['kart']['satirlar'] + [e for e, _ in d['kart']['baglantilar']])
                 for parca in o.get('icerir', []):
                     self.assertIn(parca, metin)
+                if 'alinti' in o:
+                    self.assertEqual([d['metin'] for d in ds], o['alinti'])
                 for d in ds:
                     self.assertEqual(o['metin'][d['bas']:d['son']], d['metin'])
                     if d['kopya']:
@@ -216,6 +221,19 @@ class Beklentiler(Ortak):
         self.assertEqual(a('RG 12.10.2004/25611 Mükellef'), ['12.10.2004/25611'])   # «Mük» yalnızca ayrı bir söz olarak mükerrerdir
         m = '5237 sayılı Kanun, (RG: 12.10.2004, S. 25611) ile yayımlandı.'
         self.assertEqual(self.R.ayikla(m), [{'bas': 20, 'son': 44, 'metin': 'RG: 12.10.2004, S. 25611', 'atif': '12.10.2004/25611'}])
+
+    def test_ayikla_kapanis_ayraci(self):
+        # issue #21: atıf bir ayraç açtıysa alıntı (ve işaret) kapanış ayracıyla biter; atıftan önce açılmış ayraç alınmaz
+        q = lambda m: [x['metin'] for x in self.R.ayikla(m)]  # noqa: E731
+        self.assertEqual(q('Resmî Gazete (12.10.2004, 25611).'), ['Resmî Gazete (12.10.2004, 25611)'])
+        self.assertEqual(q('Resmî Gazete ( 12.10.2004 , 25611\n) ile'), ['Resmî Gazete ( 12.10.2004 , 25611\n)'])
+        self.assertEqual(q('Resmî Gazete (12.10.2004, 25611 (Mükerrer)) ile'), ['Resmî Gazete (12.10.2004, 25611 (Mükerrer))'])
+        self.assertEqual(q('RG: 09.07.2018, 30473 (2. Mükerrer))'), ['RG: 09.07.2018, 30473 (2. Mükerrer)'])
+        self.assertEqual(q('(bkz. RG 09.11.1982/17863)'), ['RG 09.11.1982/17863'])
+        self.assertEqual(q('RG 12.10.2004/25611)'), ['RG 12.10.2004/25611'])
+        self.assertEqual(q('RG (12.10.2004/25611 sonra)'), ['RG (12.10.2004/25611'])   # kapanış ayracı hemen gelmezse alınmaz
+        # hangi atıfların bulunduğu ve nasıl çözüldüğü değişmez
+        self.assertEqual([x['atif'] for x in self.R.ayikla('Resmî Gazete (12.10.2004, 25611 (Mükerrer))')], ['12.10.2004/25611 mükerrer'])
 
     def test_denetle_bicimleri(self):
         # /denetle/ sayfasının «tanınan biçimler» listesindeki her biçimden, listedeki tarih ve sayıyla tam olarak bir atıf çıkar
@@ -379,6 +397,15 @@ class KomutSatiri(unittest.TestCase):
         for d in out_crlf:
             self.assertEqual(crlf[d['bas']:d['son']], d['metin'])
         self.assertEqual(self.calistir('--metin', os.devnull).strip(), 'Metinde Resmî Gazete atfı bulunamadı.')
+        # issue #21: ayraçlı künyenin alıntısı kapanış ayracıyla biter
+        self.assertTrue(self.calistir_girdi('Resmî Gazete (12.10.2004, 25612).\n').startswith(
+            '» «Resmî Gazete (12.10.2004, 25612)» → 12.10.2004/25612 · uyuşmuyor'))
+
+    def calistir_girdi(self, metin):
+        r = subprocess.run([sys.executable, '-B', ATIF, '--metin', '-'], input=metin, capture_output=True, text=True, timeout=120,
+                           cwd=ortak.DEPO, env={**os.environ, 'PYTHONPATH': ortak.ALT_SUREC_PYTHONPATH})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        return r.stdout
 
     def test_ice_alma_veri_okumaz(self):
         # atif.py'yi içeri almak siteyi üretmez, listeyi okumaz, ağa çıkmaz

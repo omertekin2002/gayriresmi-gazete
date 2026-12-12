@@ -905,8 +905,10 @@ def js_sinamalari(site, vek):
         betik = ("const fs=require('fs');const kur=require(process.argv[1]);const V=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));"
                  "const O=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));const R=kur(V);"
                  "const out=O.ornek.map(q=>{const k=R.yanitlar(q);return {n:k.length,href:k.length?k[0].href:null,html:k.map(x=>x.html).join('')};});"
-                 "const den=O.metin.map(m=>R.denetle(m).map(d=>({atif:d.atif,sonuc:d.sonuc,html:d.kart.html})));"
-                 "process.stdout.write(JSON.stringify({out:out,katla:O.katla.map(R.katla),denetle:den}));")
+                 "const ds=O.metin.map(m=>R.denetle(m));"
+                 "const den=ds.map(x=>x.map(d=>({atif:d.atif,sonuc:d.sonuc,metin:d.metin,html:d.kart.html})));"
+                 "const isa=O.metin.map((m,i)=>R.isaretle(m,ds[i]));"
+                 "process.stdout.write(JSON.stringify({out:out,katla:O.katla.map(R.katla),denetle:den,isaretle:isa}));")
         r = subprocess.run([node, '-e', betik, os.path.join(VARLIK, 'bul.js'), vy, oy], capture_output=True, text=True)
     if r.returncode:
         return [('ayrıştırıcı örnekleri (JavaScript) çalıştı', False, r.stderr[-400:])]
@@ -935,11 +937,42 @@ def js_sinamalari(site, vek):
         elif 'sinif' in o and siniflar != o['sinif']:
             kotu_m.append((o['metin'][:40], 'sınıf', siniflar, o['sinif']))
         kotu_m += [(o['metin'][:40], 'içermiyor', p) for p in o.get('icerir', []) if p not in h_]
+        if 'alinti' in o and [d['metin'] for d in ds] != o['alinti']:
+            kotu_m.append((o['metin'][:40], 'alıntı', [d['metin'] for d in ds], o['alinti']))
         if 'undefined' in h_:
             kotu_m.append((o['metin'][:40], 'undefined'))
+    kotu_i = [(o['metin'][:40], h) for o, ds, i in zip(metinler, js['denetle'], js['isaretle']) for h in isaret_denetimi(o['metin'], ds, i)]
     return [('katlama vektörleri (JavaScript)', not kotu_k, str(kotu_k[:3])),
             (f'ayrıştırıcı örnekleri (JavaScript, {len(ornek)} örnek)', not kotu, str(kotu[:4])),
-            (f'metin örnekleri (JavaScript, {len(metinler)} metin, {sum(len(o["atif"]) for o in metinler)} atıf)', not kotu_m, str(kotu_m[:4]))]
+            (f'metin örnekleri (JavaScript, {len(metinler)} metin, {sum(len(o["atif"]) for o in metinler)} atıf)', not kotu_m, str(kotu_m[:4])),
+            (f'işaretli metin (JavaScript isaretle(), {len(metinler)} metin)', not kotu_i, str(kotu_i[:4]))]
+
+
+ISARET = re.compile(r'<a class="isaret ([a-z]+)" id="isaret-(\d+)" href="#atif-(\d+)">(.*?)'
+                    r'<span class="isaret-simge" aria-hidden="true">([^<]*)</span><span class="gizli">([^<]*)</span></a>', re.S)
+ISARET_SIMGE = {'uyusur': ('✓', 'uyuşuyor'), 'uyusmaz': ('✕', 'uyuşmuyor'), 'cozulemedi': ('?', 'çözülemedi')}
+
+
+def isaret_denetimi(metin, ds, h):
+    """/denetle/ işaretli metni (bul.js isaretle()): her atıf için sırasıyla bir işaret (sınıfı satırın sonucu, kimliği ve
+    bağlantısı satır numarası, içi alıntının kendisi, sonucu simge ve yazıyla); işaretler çıkarılınca geriye özgün metnin
+    kaçırılmış hâli kalır: metinden gelen hiçbir «<» ya da «>» HTML olarak yorumlanmaz. Sorunları döndürür."""
+    sorun, isaretler = [], ISARET.findall(h)
+    if len(isaretler) != len(ds):
+        return [f'{len(isaretler)} işaret, {len(ds)} atıf']
+    for n, ((sinif, i, j, ic, simge, yazi), d) in enumerate(zip(isaretler, ds), 1):
+        if sinif != d['sonuc'] or i != j or int(i) != n:
+            sorun.append(('işaret', n, sinif, i, j))
+        if html.unescape(ic) != d['metin'] or '<' in ic or '>' in ic:
+            sorun.append(('işaret içi', n, ic))
+        if (simge, yazi) != (ISARET_SIMGE[sinif][0], f' ({n}. atıf: {ISARET_SIMGE[sinif][1]})'):
+            sorun.append(('sonuç yazısı', n, simge, yazi))
+    duz = ISARET.sub(lambda m: m[4], h)
+    if '<' in duz or '>' in duz:
+        sorun.append(('kaçırılmamış', duz[:60]))
+    elif html.unescape(duz) != metin:
+        sorun.append(('metin değişti', duz[:60]))
+    return sorun
 
 
 ATTR = re.compile(r'(?:href|src)="([^"]*)"')
