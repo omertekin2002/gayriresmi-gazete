@@ -519,7 +519,11 @@ class Cozumleyici:
                 elif muk:
                     muk = 'M' + muk[0] if muk[0] in '0123456789' else 'mükerrer'
                 y, ay, gun = self.tarih_parcalari(m[gt])
-                bul.append({'i': m.start(), 'j': m.end(),
+                # ayraç açan atıf kapanış ayracını da alır: «Resmî Gazete (12.10.2004, 25611)»; atıftan önce açılmış ayraç alınmaz
+                uc, ac = m.end(), m[0].count('(') - m[0].count(')')
+                while ac > 0 and (kp := _A_KAPA.match(f, uc)):
+                    uc, ac = kp.end(), ac - 1
+                bul.append({'i': m.start(), 'j': uc,
                             'atif': f'{gun:02d}.{ay:02d}.{y}/{int(m[gs])}' + (f' {muk}' if muk else '')})
         bul.sort(key=lambda b: (b['i'], -b['j']))
         out, son = [], -1
@@ -557,6 +561,7 @@ class Cozumleyici:
 
 # ayikla(): katlı metinde (harf_katla) sayı, mükerrer işareti ve Resmî Gazete ibaresi
 _A_SAYI = r'\b\d{1,6}(?!\d)'
+_A_KAPA = re.compile(r' *\)')
 _A_MUK = r"(?:\d *\.? *(?:'? *(?:inci|nci|uncu|ncu|nc|unci)\b)? *)?(?:mukerrer[a-z]*|muk\b\.?)"   # «Mük.» kısaltması da
 _A_RG = (r"(?:\bresmi *gazete[a-z]*(?:'[a-z]+)?|\br *\. *g\b\.?(?:'[a-z]+)?|\brg\b(?:'[a-z]+)?|"
          r"\bceride-?i? *resmiye[a-z]*(?:'[a-z]+)?)")
