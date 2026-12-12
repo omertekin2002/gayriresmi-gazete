@@ -11,7 +11,7 @@
 (--denetle bunu da sınar). Sayfa düzeni: site/sablon/*.html; stil ve betikler: site/varliklar/. Tam derleme listeyi
 /veri/v1/ altında JSON olarak da yazar (veri_uclari(); şema site/YAYIN.md «Veri uçları»).
 """
-import argparse, collections, datetime, gzip, hashlib, html, http.server, json, os, re, shutil, string, subprocess, sys
+import argparse, collections, csv, datetime, gzip, hashlib, html, http.server, io, json, os, re, shutil, string, subprocess, sys
 import tempfile, time, unicodedata
 from urllib.parse import urlparse
 
@@ -907,8 +907,8 @@ def js_sinamalari(site, vek):
                  "const out=O.ornek.map(q=>{const k=R.yanitlar(q);return {n:k.length,href:k.length?k[0].href:null,html:k.map(x=>x.html).join('')};});"
                  "const ds=O.metin.map(m=>R.denetle(m));"
                  "const den=ds.map(x=>x.map(d=>({atif:d.atif,sonuc:d.sonuc,metin:d.metin,html:d.kart.html})));"
-                 "const isa=O.metin.map((m,i)=>R.isaretle(m,ds[i]));"
-                 "process.stdout.write(JSON.stringify({out:out,katla:O.katla.map(R.katla),denetle:den,isaretle:isa}));")
+                 "const isa=O.metin.map((m,i)=>R.isaretle(m,ds[i]));const csv=O.metin.concat(['']).map(m=>R.denetimCsv(R.denetle(m),'https://ornek.org'));"
+                 "process.stdout.write(JSON.stringify({out:out,katla:O.katla.map(R.katla),denetle:den,isaretle:isa,csv:csv}));")
         r = subprocess.run([node, '-e', betik, os.path.join(VARLIK, 'bul.js'), vy, oy], capture_output=True, text=True)
     if r.returncode:
         return [('ayrıştırıcı örnekleri (JavaScript) çalıştı', False, r.stderr[-400:])]
@@ -945,6 +945,7 @@ def js_sinamalari(site, vek):
         if 'undefined' in h_:
             kotu_m.append((o['metin'][:40], 'undefined'))
     kotu_i = [(o['metin'][:40], h) for o, ds, i in zip(metinler, js['denetle'], js['isaretle']) for h in isaret_denetimi(o['metin'], ds, i)]
+    kotu_c = [(o['metin'][:40], x) for o, c in zip(metinler + [{'metin': '', 'atif': []}], js['csv']) for x in csv_denetimi(c, o['atif'])]
     kartlar = [(o['q'], s['html']) for o, s in zip(ornek, js['out'])] + [(o['metin'][:40], d['html']) for o, ds in zip(metinler, js['denetle'])
                                                                        for d in ds]
     kotu_e = [(ad, x) for ad, h_ in kartlar for x in kart_denetimi(h_)]
@@ -952,8 +953,34 @@ def js_sinamalari(site, vek):
             (f'ayrıştırıcı örnekleri (JavaScript, {len(ornek)} örnek)', not kotu, str(kotu[:4])),
             (f'metin örnekleri (JavaScript, {len(metinler)} metin, {sum(len(o["atif"]) for o in metinler)} atıf)', not kotu_m, str(kotu_m[:4])),
             (f'işaretli metin (JavaScript isaretle(), {len(metinler)} metin)', not kotu_i, str(kotu_i[:4])),
+            (f'denetim CSV\'si (JavaScript denetimCsv(), {len(metinler) + 1} metin)', not kotu_c, str(kotu_c[:4])),
             (f'yanıt kartları erişilebilir: adlandırılmış grup, simgeler aria-hidden (JavaScript, {len(kartlar)} yanıt)', not kotu_e,
              str(kotu_e[:4]))]
+
+
+CSV_BASLIK = ['sira', 'alinti', 'atif', 'sonuc', 'atif_onerisi', 'baglanti']
+CSV_SONUCLAR = ('uyuşuyor', 'uyuşmuyor', 'çözülemedi')
+
+
+def csv_denetimi(c, atiflar):
+    """/denetle/ «CSV olarak indir» dosyası (bul.js denetimCsv(); BOM'u indirme ekler): csv modülüyle okunur, ilk satır başlık,
+    atıf başına bir satır (sırası ve atfı metindeki gibi), her satırda altı hücre, sonuç üç sözcükten biri; «\\n» ile biter.
+    Sorunları döndürür."""
+    if not c.endswith('\n') or c.startswith('\ufeff'):
+        return [('satır sonu ya da BOM', c[:20], c[-20:])]
+    try:
+        satirlar = list(csv.reader(io.StringIO(c, newline=''), strict=True))
+    except csv.Error as e:
+        return [('okunamadı', str(e))]
+    if not satirlar or satirlar[0] != CSV_BASLIK:
+        return [('başlık', satirlar[:1])]
+    govde, sorun = satirlar[1:], []
+    if [x[2] if len(x) > 2 else None for x in govde] != list(atiflar):
+        sorun.append(('satırlar', len(govde), len(atiflar)))
+    for n, x in enumerate(govde, 1):
+        if len(x) != len(CSV_BASLIK) or x[0] != str(n) or x[3] not in CSV_SONUCLAR:
+            sorun.append(('satır', n, x))
+    return sorun
 
 
 KART_AC = re.compile(r'<div class="yanit[ "][^>]*>')
