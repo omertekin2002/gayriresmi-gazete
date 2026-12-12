@@ -1,7 +1,7 @@
 """scripts/atif.py: arama kutusunun (site/varliklar/bul.js) Python karşılığı.
 
 1. Python yanitlar() site/sinama/bul_ornekleri.json örneklerinin beklentilerini karşılar (ilk_baglanti, kart_sayisi, sinif,
-   icerir); katla() site/sinama/katlama.json vektörlerini geçer. Bunlar node istemez.
+   icerir, icermez); katla() site/sinama/katlama.json vektörlerini geçer. Bunlar node istemez.
 2. Aynı örnekler ve aşağıdaki ek girdiler için Python ile bul.js birebir aynı sonucu verir: cozumle() aynı sözlüğü, yanitlar()
    aynı sayıda kartı aynı sırayla (sınıf, paragraf metinleri, düğme etiketleri ve bağlantıları). bul.js, gerçek listenin
    çözümleyici verisiyle (olgular.Veri.arama_verisi(), sitedeki rg-veri) `node` ile çalıştırılır. `node` yoksa bu kısım
@@ -32,6 +32,12 @@ EK_GIRDILER = [
     '29.10.2002/24921', '29.10.2002/24921 M1', '09.07.2018/30473 M3', '09.07.2018/30473 M9', '30473 m1 m2',
     'RG 09.11.1982/17863', 'RG 09.11.1982 /17863', 'Resmî  Gazete’nin 9 Kasım 1982 tarihli',
     'RG 17863 sayılı 09.11.1982 tarihli', '5/3/1990/20452', '1/13/1990', '13/1/1990', '31/12/1999', '12/31/1999',
+    # issue #23: mevzuat numaraları
+    '375 sayılı Kanun Hükmünde Kararname', '1 sayılı Cumhurbaşkanlığı Kararnamesi', '2004/7 sayılı Genelge', '5237 SAYILI TÜRK CEZA KANUNU',
+    '1 Ekim 2004 tarihli ve 5237 sayılı Kanunla', '5237 sayılı Kanun 17863', '5237 sayılı Kanun ve 7034 sayılı Kanun', '5237 sayılı 2. Mükerrer',
+    '5237 sayılı Kanun 31.02.2001', '5237 sayılı Kanun RG 09.07.2018/30473 M2', '5237 sayılı Kanun 1982', 'son 5237 sayılı Kanun',
+    '5237 sayılı Mükerrer Resmî Gazete', '2019/12 sayılı Cumhurbaşkanlığı Genelgesi', 'RG 12.10.2004/25611 sayılı Kanun',
+    '12/10/2004 tarihli ve 25611 sayılı Resmî Gazete ile 5237 sayılı Kanun',
 ]
 # Metin denetimi (ayikla, denetle) için ek girdiler: Unicode boşluklar, satır sonları, İ/ı, ekler, ayrık yazılmış işaretler,
 # astral karakterler (JavaScript yerleri UTF-16 birimiyle sayar: onlarda yalnızca alıntılar karşılaştırılır).
@@ -112,6 +118,10 @@ class Beklentiler(Ortak):
                 metin = '\n'.join(x for y in ys for x in y['satirlar'] + [e for e, _ in y['baglantilar']])
                 for parca in o.get('icerir', []):
                     self.assertIn(parca, metin)
+                # icermez: kartların metninde de bağlantılarında da geçmemeli
+                tum = '\n'.join([metin] + [u for y in ys for _, u in y['baglantilar']])
+                for parca in o.get('icermez', []):
+                    self.assertNotIn(parca, tum)
 
     def test_kabul_ornekleri(self):
         # issue #14'ün kabul ölçütlerindeki üç atıf
@@ -131,7 +141,8 @@ class Beklentiler(Ortak):
         self.assertEqual(tur('1982'), ['yil', 'sayi'])
         self.assertEqual(tur('5/3/1990'), ['tarih', 'tarih'])
         self.assertTrue(self.R.yanitlar('5/3/1990')[1]['alt'])
-        self.assertEqual(tur('7034 sayılı Kanun'), ['sayi', 'yardim'])
+        self.assertEqual(tur('7034 sayılı Kanun'), ['yardim'])
+        self.assertEqual(tur('kanun 5237'), ['sayi', 'yardim'])   # «sayılı» ile bağlanmamış numara Resmî Gazete sayısı olarak kalır
         self.assertEqual(tur('zzz'), ['yardim'])
         self.assertEqual(self.R.yanitlar('RG 09.11.1982/17864')[0]['notlar'], ['Tek hane farklı: yazım hatası olabilir.'])
         self.assertEqual(self.R.yanitlar('9 Kasım 1982 Pazartesi')[0]['notlar'],
@@ -150,6 +161,43 @@ class Beklentiler(Ortak):
         self.assertEqual(self.R.cozumle('01.01.0099'), {'ham': '01.01.0099', 'gecersiz': True})
         self.assertEqual(self.R.cozumle('01.01.0999/5'), {'ham': '01.01.0999/5', 'tarih': '0999-01-01', 'n': 5})
         self.assertEqual(self.R.cozumle('17863 mükerrer'), {'ham': '17863 mükerrer', 'k': 1, 'kSirasiz': True, 'n': 17863})
+
+    def test_mevzuat_numarasi(self):
+        # issue #23: «sayılı» + kanun/karar sözüyle etiketlenen numara (ve ona ait tarih) Resmî Gazete'nin sayısı ya da tarihi değildir
+        c = self.R.cozumle
+        self.assertEqual(c('5237 sayılı Kanun'), {'ham': '5237 sayılı Kanun', 'mevzuat': True, 'mevzuatNo': '5237'})
+        self.assertEqual(c('26/9/2004 tarihli ve 5237 sayılı Türk Ceza Kanunu'),
+                         {'ham': '26/9/2004 tarihli ve 5237 sayılı Türk Ceza Kanunu', 'mevzuat': True, 'mevzuatNo': '5237'})
+        self.assertEqual(c('5237 sayılı Kanun, RG 12.10.2004/25611'),
+                         {'ham': '5237 sayılı Kanun, RG 12.10.2004/25611', 'mevzuat': True, 'mevzuatNo': '5237', 'tarih': '2004-10-12', 'n': 25611})
+        for q, no in (('1200 sayılı TBMM Kararı', '1200'), ('375 sayılı Kanun Hükmünde Kararname', '375'), ('1 sayılı Cumhurbaşkanlığı Kararnamesi', '1'),
+                      ('703 sayılı KHK', '703'), ('2 sayılı CBK', '2'), ('2004/7 sayılı Genelge', '2004/7'), ('5 sayılı Tebliğ', '5'),
+                      ('2012 / 3305 sayılı Bakanlar Kurulu Kararı', '2012/3305'), ('7 sayılı Yönetmeliği', '7'),
+                      ('1 Ekim 2004 tarihli ve 5237 sayılı Kanunla', '5237'), ('5237 SAYILI TÜRK CEZA KANUNU', '5237')):
+            with self.subTest(q=q):
+                s = c(q)
+                self.assertEqual(s.get('mevzuatNo'), no)
+                self.assertNotIn('tarih', s)
+                self.assertEqual([y['tur'] for y in self.R.yanitlar(q)], ['yardim'])
+        # Resmî Gazete'nin numarası olarak kalanlar: kanun sözü yok, «sayılı»dan sonra Resmî Gazete gelir ya da numara «sayılı» ile bağlı değil
+        for q in ('5237', 'RG 5237', '5237 sayılı', '5237 sayılı Resmî Gazete', "5237 sayılı Resmî Gazete'de yayımlanan Kanun",
+                  '5237 sayılı Mükerrer Resmî Gazete', 'Kanun 5237', '5237 sayılı 2. Mükerrer'):
+            with self.subTest(q=q):
+                s = c(q)
+                self.assertNotIn('mevzuatNo', s)
+                self.assertEqual(s['n'], 5237)
+        # tarihin yılı ya da «RG tarih/sayı» numarası mevzuat numarasının parçası sayılmaz
+        y = self.R.yanitlar('RG 12.10.2004/25611 sayılı Kanun')
+        self.assertEqual([(x['tur'], x['sinif'], x['href']) for x in y],
+                         [('eslesme', 'uyusur', '/sayi/25611/'), ('yardim', '', 'https://www.mevzuat.gov.tr/')])
+        self.assertEqual(c('2012/3305 sayılı BKK ile 7034 sayılı Kanun'),
+                         {'ham': '2012/3305 sayılı BKK ile 7034 sayılı Kanun', 'mevzuat': True, 'mevzuatNo': '2012/3305'})
+        y = self.R.yanitlar('5237 sayılı Kanun')[0]
+        self.assertEqual((y['tur'], y['href'], y['satirlar'][0]),
+                         ('yardim', 'https://www.mevzuat.gov.tr/', '5237 bir kanun ya da karar numarası gibi görünüyor, Resmî Gazete sayısı değil.'))
+        y = self.R.yanitlar("26.09.2004 tarihli ve 5237 sayılı Türk Ceza Kanunu 12.10.2004 tarihli ve 25611 sayılı Resmî Gazete'de yayımlandı")
+        self.assertEqual([(x['tur'], x['sinif'], x['href']) for x in y],
+                         [('eslesme', 'uyusur', '/sayi/25611/'), ('yardim', '', 'https://www.mevzuat.gov.tr/')])
 
     def test_metin_ornekleri(self):
         # site/sinama/metin_ornekleri.json: her metnin atıfları (sırasıyla) ve sonuçları (site_uret.js_sinamalari ile aynı)

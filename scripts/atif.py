@@ -176,6 +176,10 @@ class Cozumleyici:
         self.r_once = _re(_A_RG + r' *,? *(' + tarih + r') *tarih(?:li|i|inde)?\b *,? *(?:ve +)?(' + _A_SAYI + r')(?: *\(? *(' + _A_MUK
                           + r') *\)?)? *sayi(?:li)?\b(?: *\(? *(' + _A_MUK + r') *\)?)?'
                           r"(?= *(?:nusha|sayisi|sayid[ae]\b|ile\b|' *d[ae] +yayimlan|[.;!?)\]»\"”]|\Z)| *" + _A_RG + ')')
+        # cozumle(): «[<tarih> tarihli ve] 5237 sayılı [Türk Ceza] Kanunu», «2004/7 sayılı Genelge» → 1. grup önceki karakter (tarihin
+        # yılı ya da «RG tarih/sayı» numarası mevzuat numarası sayılmasın diye rakam, harf, «.», «/», «-» olamaz), 2. grup mevzuatın numarası
+        self.r_mevzuat_no = _re(r'(^|[^\w./-])(?:(?:' + tarih + r') *tarih(?:li|i)?\b *,? *(?:ve +)?)?((?:\d{4} */ *)?\d+) *sayili +(?:(?!resmi\b|rg\b|gazete)[a-z]+ +){0,6}?'
+                                r'(?:kanun|khk|cbk|bkk|karar|yonetmeli[gk]|teblig|genelge)[a-z]*\b')
         self.r_tarih_ay_tam = _re(r'^(\d{1,2}) *(?:\. *)?(' + ay_re + r')[a-z]* *,? *(\d{4})\Z')
 
     # ------------------------------------------------------------------- bul.js yardımcıları
@@ -234,6 +238,15 @@ class Cozumleyici:
             s['mevzuat'] = True
         if _SON.search(q):
             s['son'] = True
+            return s
+
+        # «5237 sayılı Kanun» numarası ve ona ait tarih Resmî Gazete'nin sayısı ya da tarihi değildir: sorgudan çıkarılır
+        def mevzuat_no(m):
+            if 'mevzuatNo' not in s:
+                s['mevzuat'], s['mevzuatNo'] = True, m[2].replace(' ', '')
+            return m[1] + ' '
+        q = re.sub(' +', ' ', self.r_mevzuat_no.sub(mevzuat_no, q)).strip(' ')
+        if not q:
             return s
         t = alt = None
         kalan = q
@@ -447,12 +460,13 @@ class Cozumleyici:
         return _kart('yil', '', [f'{on}{y} yılı', 'O yılın bütün sayıları, ay ay.'],
                      [[f'{on}{y} listesi', self.yol(f'/yil/{y}/') + (f'#{O.AY_SLUG[ay - 1]}' if ay else '')]], yil=y, ay=ay)
 
-    def yardim_karti(self, mevzuat):
+    def yardim_karti(self, mevzuat, no=None):
         ornek = ('Örnek biçimler: bir sayı numarası, «gün ay yıl» ya da «gg.aa.yyyy» biçiminde bir tarih, «tarih/sayı» '
                  'biçiminde bir atıf, «numara M1» biçiminde bir mükerrer.')
         if mevzuat:
-            return _kart('yardim', '', ['Kanun ya da karar numarasıyla arama henüz yok.',
-                                        "Resmî Gazete'nin tarihini ya da sayısını yazın; kanun metinleri için mevzuat.gov.tr.", ornek],
+            ust = [f'{no} bir kanun ya da karar numarası gibi görünüyor, Resmî Gazete sayısı değil.'] if no else []
+            return _kart('yardim', '', ust + ['Kanun ya da karar numarasıyla arama henüz yok.',
+                                              "Resmî Gazete'nin tarihini ya da sayısını yazın; kanun metinleri için mevzuat.gov.tr.", ornek],
                          [['mevzuat.gov.tr', 'https://www.mevzuat.gov.tr/']])
         return _kart('yardim', '', ['Bunu çözemedik.', ornek], [['Yıllar', self.yol('/yil/')]])
 
@@ -484,7 +498,7 @@ class Cozumleyici:
         if s.get('gecersiz'):
             out.insert(0, _kart('gecersiz', 'uyusmaz', ['Böyle bir tarih yok.'], []))
         if s.get('mevzuat'):
-            out.append(self.yardim_karti(True))
+            out.append(self.yardim_karti(True, s.get('mevzuatNo')))
         if not out:
             out.append(self.yardim_karti(False))
         return out
