@@ -8,7 +8,7 @@
    yerelde atlanır, CI'da (CI ortam değişkeni varsa) hata verir; tests/test_bul.py ile aynı kural.
 3. Komut satırı: --json çıktısı ve okunur çıktı (ağ kilidi altında bir alt süreçte).
 Depoya hiçbir şey yazılmaz: geçici dosyalar geçici bir dizinde kalır."""
-import html, json, os, re, shutil, subprocess, sys, tempfile, unittest
+import csv, html, io, json, os, re, shutil, subprocess, sys, tempfile, unittest
 
 import ortak
 import olgular as O
@@ -65,6 +65,20 @@ EK_METINLER = [
     'Resmî Gazete (12.10.2004, 25611 (Mükerrer))', 'Resmî Gazete ( 12.10.2004 , 25611 \n)', 'RG (12.10.2004, 25611 M1) )',
     'RG (12.10.2004/25611', 'RG 12.10.2004/25611)', 'Resmî Gazete (( 12.10.2004, 25611))', '😀 Resmî Gazete (12.10.2004, 25611)',
 ]
+# issue #27: denetim_csv()/denetimCsv() için elle kurulmuş denetim sonuçları. ayikla() bunları üretemez (alıntı hep bir tarih ya da
+# ibareyle başlar; «"», satır sonu ya da formül işareti taşımaz); tırnaklama ve formül koruması yine de iki dilde aynı sınanır.
+CSV_KOK = 'https://ornek.org/gg'
+CSV_ELLE = [
+    {'metin': '=HYPERLINK("http://kotu")', 'atif': '+1', 'sonuc': 'uyusur', 'kopya': '-2', 'kart': {'href': '@sayi'}},
+    {'metin': '  a,\tb "c"\r\nd  ', 'atif': '\tx', 'sonuc': 'uyusmaz', 'kopya': None, 'kart': {'href': '/sayi/1/#m1'}},
+    {'metin': 'düz', 'atif': '\ry', 'sonuc': 'cozulemedi', 'kopya': 'a"b', 'kart': {'href': None}},
+    {'metin': "'zaten", 'atif': 'x=1', 'sonuc': 'uyusur', 'kopya': 'k\nl', 'kart': {'href': 'https://www.mevzuat.gov.tr/'}},
+]
+CSV_ELLE_BEKLENEN = ('sira,alinti,atif,sonuc,atif_onerisi,baglanti\n'
+                     '1,"\'=HYPERLINK(""http://kotu"")",\'+1,uyuşuyor,\'-2,\'@sayi\n'
+                     '2,"a, b ""c"" d",\'\tx,uyuşmuyor,,https://ornek.org/gg/sayi/1/#m1\n'
+                     '3,düz,"\'\ry",çözülemedi,"a""b",\n'
+                     '4,\'zaten,x=1,uyuşuyor,"k\nl",https://www.mevzuat.gov.tr/\n')
 KATLA_EK = ['İstanbul', 'ÂÎÛ âîû', 'Ǆ', 'ﬁ', 'a҃b', 'x   y', '﻿abc﻿', 'Ö', "Ankara’da 'nin"]
 
 
@@ -297,6 +311,49 @@ class Beklentiler(Ortak):
                 self.assertEqual(len(ds), 1)
                 self.assertTrue(ds[0]['atif'].startswith(f'{O.tarih_nokta(a.tarih)}/{a.sayi}'), ds[0]['atif'])
 
+    def test_denetim_csv(self):
+        # issue #27: tırnaklama («"» ikilenir; virgül, CR, LF), formül koruması, boş ve dış bağlantı; boş sonuç yalnızca başlıktır
+        self.assertEqual(A.denetim_csv(CSV_ELLE, CSV_KOK), CSV_ELLE_BEKLENEN)
+        self.assertEqual(A.denetim_csv([], CSV_KOK), 'sira,alinti,atif,sonuc,atif_onerisi,baglanti\n')
+        oku = lambda s: list(csv.reader(io.StringIO(s, newline='')))  # noqa: E731
+        satirlar = oku(CSV_ELLE_BEKLENEN)
+        self.assertEqual([len(x) for x in satirlar], [6] * 5)
+        self.assertEqual(satirlar[1], ['1', "'=HYPERLINK(\"http://kotu\")", "'+1", 'uyuşuyor', "'-2", "'@sayi"])
+        self.assertEqual(satirlar[2][1:3], ['a, b "c" d', "'\tx"])
+        self.assertEqual(satirlar[3][2:5], ["'\ry", 'çözülemedi', 'a"b'])
+        self.assertEqual(satirlar[4][4], 'k\nl')
+        # gerçek bir denetim: atıf başına bir satır, metin sırasıyla; alıntının boşlukları tekleştirilir; öneri yalnızca uyuşan atıfta
+        m = ("Bkz. Resmî Gazete (12.10.2004, 25611); 13.10.1994 tarih ve 22079\nsayılı Resmî Gazete; RG 15.12.2099/99999; "
+             "Resmî Gazete 1.5.1927 sayı 588 M1")
+        self.assertEqual(oku(A.denetim_csv(self.R.denetle(m), 'https://k')), [
+            list(A.CSV_BASLIK),
+            ['1', 'Resmî Gazete (12.10.2004, 25611)', '12.10.2004/25611', 'uyuşuyor', '12.10.2004 tarihli ve 25611 sayılı Resmî Gazete',
+             'https://k/sayi/25611/'],
+            ['2', '13.10.1994 tarih ve 22079 sayılı Resmî Gazete', '13.10.1994/22079', 'uyuşmuyor', '', 'https://k/sayi/22079/'],
+            ['3', 'RG 15.12.2099/99999', '15.12.2099/99999', 'çözülemedi', '', f'https://k/sayi/{self.veri.son_sayi}/'],
+            ['4', 'Resmî Gazete 1.5.1927 sayı 588 M1', '01.05.1927/588 M1', 'uyuşuyor',
+             '01.05.1927 tarihli ve 588 (Mükerrer) sayılı Resmî Gazete', 'https://k/sayi/588/#m1']])
+        # metin örnekleri: her biri csv modülüyle okunur, atıf başına bir satır, sonuç üç sözcükten biri
+        for o in self.metinler:
+            with self.subTest(metin=o['metin']):
+                satirlar = oku(A.denetim_csv(self.R.denetle(o['metin']), CSV_KOK))
+                self.assertEqual(satirlar[0], list(A.CSV_BASLIK))
+                self.assertEqual([x[2] for x in satirlar[1:]], o['atif'])
+                self.assertTrue(all(x[3] in ('uyuşuyor', 'uyuşmuyor', 'çözülemedi') for x in satirlar[1:]))
+
+    def test_csv_kapisi(self):
+        # site_uret.csv_denetimi (--denetle kapısı): doğru dosyayı geçirir, bozuk olanları yakalar
+        import site_uret as S
+        ds = self.R.denetle('RG 09.11.1982/17863; Resmî Gazete (13.10.1994, 22079)')
+        iyi, atiflar = A.denetim_csv(ds, CSV_KOK), ['09.11.1982/17863', '13.10.1994/22079']
+        self.assertEqual(S.csv_denetimi(iyi, atiflar), [])
+        self.assertEqual(S.csv_denetimi(A.denetim_csv([], CSV_KOK), []), [])
+        for bozuk, at in ((iyi[:-1], atiflar), ('﻿' + iyi, atiflar), (iyi.replace('sira,', 'no,'), atiflar), (iyi, atiflar[:1]),
+                          (iyi.replace('uyuşmuyor', 'yanlis'), atiflar), (iyi.replace('"Resmî', 'Resmî'), atiflar),
+                          (iyi.replace('\n2,', '\n3,'), atiflar)):
+            with self.subTest(bozuk=bozuk):
+                self.assertTrue(S.csv_denetimi(bozuk, at))
+
     def test_kok_adres(self):
         self.assertEqual(A.kok_adres({'kok_url': None, 'depo_url': 'https://github.com/Ornek/depo-adi'}),
                          'https://ornek.github.io/depo-adi')
@@ -328,12 +385,14 @@ class JavaScriptIleAyni(Ortak):
             with open(vy, 'w', encoding='utf-8') as f:
                 json.dump(cls.veri.arama_verisi(cls.kural, onek), f, ensure_ascii=False)
             with open(gy, 'w', encoding='utf-8') as f:
-                json.dump({'q': cls.girdiler, 'katla': cls.katlanacak, 'metin': cls.metin_girdileri}, f, ensure_ascii=False)
+                json.dump({'q': cls.girdiler, 'katla': cls.katlanacak, 'metin': cls.metin_girdileri, 'kok': CSV_KOK, 'elle': CSV_ELLE}, f,
+                          ensure_ascii=False)
             betik = ("const fs=require('fs');const R=require(process.argv[1])(JSON.parse(fs.readFileSync(process.argv[2],'utf8')));"
                      "const G=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));"
                      "process.stdout.write(JSON.stringify({out:G.q.map(q=>({c:R.cozumle(q),k:R.yanitlar(q).map(k=>({html:k.html,href:k.href}))})),"
                      "katla:G.katla.map(R.katla),ayikla:G.metin.map(R.ayikla),"
-                     "denetle:G.metin.map(m=>R.denetle(m).map(d=>({atif:d.atif,sonuc:d.sonuc,kopya:d.kopya,html:d.kart.html,href:d.kart.href})))}));")
+                     "denetle:G.metin.map(m=>R.denetle(m).map(d=>({atif:d.atif,sonuc:d.sonuc,kopya:d.kopya,html:d.kart.html,href:d.kart.href}))),"
+                     "csv:G.metin.map(m=>R.denetimCsv(R.denetle(m),G.kok)),csvElle:R.denetimCsv(G.elle,G.kok)}));")
             r = subprocess.run([node, '-e', betik, BUL_JS, vy, gy], capture_output=True, text=True, timeout=120)
         if r.returncode:
             raise AssertionError(f'bul.js çalışmadı: {r.stderr[-400:]}')
@@ -381,6 +440,16 @@ class JavaScriptIleAyni(Ortak):
                     self.assertEqual([(d['atif'], d['sonuc'], d['kopya'], d['kart']['href']) for d in ds],
                                      [(x['atif'], x['sonuc'], x['kopya'], x['href']) for x in j])
                     self.assertEqual([py_karti(d['kart']) for d in ds], [js_kartlari(x['html']) for x in j])
+
+    def test_denetim_csv(self):
+        # issue #27: «CSV olarak indir» (bul.js denetimCsv) ile atif.py --metin --csv (denetim_csv) bayt bayt aynı
+        self.assertEqual(self.js['']['csvElle'].encode('utf-8'), CSV_ELLE_BEKLENEN.encode('utf-8'))
+        self.assertIn('', self.metin_girdileri)   # atıf bulunmayan metin: yalnızca başlık satırı
+        for onek, js in self.js.items():
+            R = A.Cozumleyici(self.veri.arama_verisi(self.kural, onek))
+            for m, j in zip(self.metin_girdileri, js['csv']):
+                with self.subTest(onek=onek, metin=m):
+                    self.assertEqual(A.denetim_csv(R.denetle(m), CSV_KOK).encode('utf-8'), j.encode('utf-8'))
 
     def test_bozuk_metin_yok(self):
         # 0100–0999 yılları dahil hiçbir kartta «undefined» ya da «NaN» yok
@@ -449,6 +518,28 @@ class KomutSatiri(unittest.TestCase):
         # issue #21: ayraçlı künyenin alıntısı kapanış ayracıyla biter
         self.assertTrue(self.calistir_girdi('Resmî Gazete (12.10.2004, 25612).\n').startswith(
             '» «Resmî Gazete (12.10.2004, 25612)» → 12.10.2004/25612 · uyuşmuyor'))
+
+    def test_metin_csv(self):
+        # issue #27: --metin --csv denetim_csv()'nin baytlarını yazar (BOM yok); --csv --json ile ya da --metin olmadan hatadır
+        metin = ('Bkz. Resmî Gazete (12.10.2004, 25611); 13.10.1994 tarih ve 22079 sayılı Resmî Gazete; RG 15.12.2099/99999; '
+                 'Resmî Gazete 1.5.1927 sayı 588 M1')
+        env = {**os.environ, 'PYTHONPATH': ortak.ALT_SUREC_PYTHONPATH}
+        r = subprocess.run([sys.executable, '-B', ATIF, '--kok-url', 'https://ornek.org/', '--metin', '-', '--csv'], input=metin.encode('utf-8'),
+                           capture_output=True, timeout=120, cwd=ortak.DEPO, env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout, A.denetim_csv(A.varsayilan().denetle(metin), 'https://ornek.org').encode('utf-8'))
+        self.assertFalse(r.stdout.startswith(b'\xef\xbb\xbf'))
+        satirlar = list(csv.reader(io.StringIO(r.stdout.decode('utf-8'), newline='')))
+        self.assertEqual(satirlar[0], list(A.CSV_BASLIK))
+        self.assertEqual([x[3] for x in satirlar[1:]], ['uyuşuyor', 'uyuşmuyor', 'çözülemedi', 'uyuşuyor'])
+        self.assertEqual(satirlar[1][1], 'Resmî Gazete (12.10.2004, 25611)')
+        self.assertEqual(satirlar[4][5], 'https://ornek.org/sayi/588/#m1')
+        self.assertEqual(self.calistir('--metin', os.devnull, '--csv'), 'sira,alinti,atif,sonuc,atif_onerisi,baglanti\n')
+        for arg in (['--metin', os.devnull, '--csv', '--json'], ['--csv', 'RG 09.11.1982/17863']):
+            with self.subTest(arg=arg):
+                r = subprocess.run([sys.executable, '-B', ATIF, *arg], capture_output=True, text=True, timeout=120, cwd=ortak.DEPO, env=env)
+                self.assertEqual(r.returncode, 2)
+                self.assertIn('--csv', r.stderr)
 
     def calistir_girdi(self, metin):
         r = subprocess.run([sys.executable, '-B', ATIF, '--metin', '-'], input=metin, capture_output=True, text=True, timeout=120,

@@ -338,8 +338,29 @@
     });
     return h + esc(s.slice(i));
   }
+  // denetle() sonuçları CSV olarak (scripts/atif.py denetim_csv() ile bayt bayt aynı): başlık satırı, atıf başına bir satır, «\n»
+  // satır sonları, sonda bir satır sonu, BOM yok. Virgül, «"», CR ya da LF içeren hücre tırnak içine alınır ve «"» ikilenir.
+  // «=», «+», «-», «@», sekme ya da CR ile başlayan hücrenin başına «'» eklenir: yapıştırılan metin tabloya formül sokamaz.
+  // baglanti: kartın ilk bağlantısı; site içi yol (/ ile başlar) kok ile mutlak yapılır, dış adres olduğu gibi kalır.
+  var CSV_BASLIK = ['sira', 'alinti', 'atif', 'sonuc', 'atif_onerisi', 'baglanti'];
+  function csvHucre(x) {
+    x = x == null ? '' : String(x);
+    if (/^[=+\-@\t\r]/.test(x)) x = "'" + x;
+    if (/[,"\r\n]/.test(x)) x = '"' + x.replace(/"/g, '""') + '"';
+    return x;
+  }
+  function denetimCsv(ds, kok) {
+    var satirlar = [CSV_BASLIK];
+    ds.forEach(function (d, n) {
+      var h = d.kart && d.kart.href;
+      satirlar.push([n + 1, d.metin.replace(/\s+/g, ' ').trim(), d.atif, SONUC_AD[d.sonuc], d.kopya || '',
+        h ? (h.charAt(0) === '/' ? kok + h : h) : '']);
+    });
+    return satirlar.map(function (s) { return s.map(csvHucre).join(','); }).join('\n') + '\n';
+  }
 
-  return { katla: katla, cozumle: cozumle, yanitlar: yanitlar, ayikla: ayikla, denetle: denetle, isaretle: isaretle, gunBilgisi: gunBilgisi, sayiTarihi: sayiTarihi,
+  return { katla: katla, cozumle: cozumle, yanitlar: yanitlar, ayikla: ayikla, denetle: denetle, isaretle: isaretle, denetimCsv: denetimCsv,
+    gunBilgisi: gunBilgisi, sayiTarihi: sayiTarihi,
     tarihKarti: tarihKarti, sayiKarti: sayiKarti, yilKarti: yilKarti, sayiUrl: sayiUrl, utc: utc, nokta: nokta, bugunIst: bugunIst, esc: esc };
   }
 
@@ -422,8 +443,8 @@
       var ds = R.denetle(alan.value), say = { uyusur: 0, uyusmaz: 0, cozulemedi: 0 }, esc = R.esc;
       ds.forEach(function (d) { say[d.sonuc]++; });
       bicimler.hidden = ds.length > 0;
-      sonucKutu.innerHTML = (ds.length ? '<p class="ozet">' + ds.length + ' atıf bulundu: ' + say.uyusur + ' uyuşuyor, ' + say.uyusmaz + ' uyuşmuyor, ' +
-        say.cozulemedi + ' çözülemedi.</p><figure class="isaretli"><figcaption class="kucuk">Metniniz; bulunan atıflar işaretli (✓ uyuşuyor, ✕ uyuşmuyor, ' +
+      sonucKutu.innerHTML = (ds.length ? '<div class="ozet-satir"><p class="ozet">' + ds.length + ' atıf bulundu: ' + say.uyusur + ' uyuşuyor, ' +
+        say.uyusmaz + ' uyuşmuyor, ' + say.cozulemedi + ' çözülemedi.</p><button type="button" class="csv-indir">CSV olarak indir</button></div><figure class="isaretli"><figcaption class="kucuk">Metniniz; bulunan atıflar işaretli (✓ uyuşuyor, ✕ uyuşmuyor, ' +
         '? çözülemedi). İşaretlenmemiş bir atıf görürseniz onu <a href="' + esc(V.onek) + '/ara/">Ara</a> sayfasında tek başına arayabilirsiniz.</figcaption>' +
         '<div class="isaretli-metin">' + R.isaretle(alan.value, ds) + '</div></figure><ol class="denetim-liste">' + ds.map(function (d, n) {
           n++;
@@ -433,8 +454,21 @@
             (d.kopya ? '<p class="satir"><code>' + esc(d.kopya) + '</code><button type="button" class="kopyala">Kopyala</button></p>' : '') + '</li>';
         }).join('') + '</ol>' : '<p class="ozet">Metinde Resmî Gazete atfı bulunamadı.</p>');
       adlandir(sonucKutu, 'denetim');
+      var indir = sonucKutu.querySelector('.csv-indir');
+      if (indir) indir.addEventListener('click', function () { csvIndir(ds); });
       duyur(okunan(sonucKutu.querySelector('.ozet')), true);
     });
+  }
+  // CSV dosyası tarayıcıda üretilir ve indirilir; hiçbir istek gönderilmez. Kartların bağlantıları V.onek'i zaten taşır, bu yüzden
+  // kök yalnızca location.origin'dir (atif.py --metin --csv --kok-url <sitenin kökü> ile aynı adresler). Başa eklenen UTF-8 BOM'u
+  // Excel Türkçe harfleri doğru göstersin diye yalnızca indirilen dosya taşır.
+  function csvIndir(ds) {
+    var blob = new Blob(['\ufeff' + R.denetimCsv(ds, location.origin)], { type: 'text/csv;charset=utf-8' });
+    var adres = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = adres; a.download = 'atif-denetimi.csv'; a.hidden = true;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(adres); }, 1000);
+    duyur('CSV indirildi', true);
   }
   // «/»: arama kutusuna geç. Yazı alanlarında ve kısayol tuşlarıyla çalışmaz; görünür bir arama kutusu yoksa tuşu yutmaz.
   document.addEventListener('keydown', function (e) {

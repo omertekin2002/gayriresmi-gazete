@@ -28,8 +28,8 @@ class Bul(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix='gg-bul-') as cikti:
             site = S.Site(self.veri, self.ayar, cikti, kok_url)
             sonuc = S.js_sinamalari(site, self.vek)
-        # katlama, arama örnekleri, metin örnekleri, işaretli metin (/denetle/) ve kartların erişilebilirliği
-        self.assertEqual(len(sonuc), 5, sonuc)
+        # katlama, arama örnekleri, metin örnekleri, işaretli metin ve CSV (/denetle/), kartların erişilebilirliği
+        self.assertEqual(len(sonuc), 6, sonuc)
         for ad, ok, ayrinti in sonuc:
             with self.subTest(ad=ad):
                 self.assertNotIn('ATLANDI', ad)
