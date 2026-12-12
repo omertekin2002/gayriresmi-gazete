@@ -105,7 +105,7 @@
     if (/^(son|en son|sonuncu|son sayi|bugun|bugunku|guncel)$/.test(q)) { s.son = true; return s; }
     q = q.replace(MEVZUAT_NO, function (x, p, n) { if (s.mevzuatNo == null) { s.mevzuat = true; s.mevzuatNo = n.replace(/ /g, ''); } return p + ' '; })
       .replace(MEVZUAT_ETIKET, function (x, n) { if (s.mevzuatNo == null) { s.mevzuat = true; s.mevzuatNo = n.replace(/ /g, ''); } return ' '; })
-      .replace(KABUL_TARIHI, function () { s.mevzuat = true; return ' '; }).replace(DUSTUR, ' ').replace(/ +/g, ' ').trim();
+      .replace(KABUL_TARIHI, function () { s.mevzuat = true; return ' '; }).replace(DUSTUR, function () { s.mevzuat = true; return ' '; }).replace(/ +/g, ' ').trim();
     if (!q) return s;
     var m, t = null, alt = null, kalan = q, kisa = null;
     if ((m = q.match(/(\d{4})-(\d{1,2})-(\d{1,2})/))) t = [+m[1], +m[2], +m[3]];
@@ -317,7 +317,7 @@
   // Sayısı: 25611» ve «Sayı : 25611» alınmaz. Kanunun kabul tarihi ile Düstur'un tertip ve cilt numaraları da sorgudan çıkarılır;
   // bunlarda \b aranmaz: arama kutusu yapıştırılan künyenin satır sonlarını siler («5237Kabul Tarihi», «5Cilt : 43»).
   var MEVZUAT_ETIKET = new RegExp('\\b(?:kanun|khk|kararname|cbk|karar|bkk|yonetmeli[gk]|teblig|genelge)(?:u|si|i)? +(?:numarasi|no|sayisi)\\b *\\.? *:? *' +
-    '((?:\\d{4} *\\/ *)?\\d+)(?!\\d| *[.\\/-] *\\d)', 'g');   // «Karar Sayısı: 12.10.2004» bir tarihtir, numara değil
+    '((?:\\d{4} *\\/ *)?\\d+)(?!\\d| *[.\\/-] *\\d| *(?:\\. *)?(?:' + AY_RE + '))', 'g');   // «Karar Sayısı: 12.10.2004», «… 7 Ekim 2004» tarihtir, numara değil
   var KABUL_TARIHI = new RegExp('kabul +tarihi *:? *(?:' + A_TARIH + ')', 'g');
   var DUSTUR = /(?:tertip|cilt) *\.? *:? *\d+(?!\d)/g;
   var A_MUK = "(?:\\d *\\.? *(?:'? *(?:inci|nci|uncu|ncu|nc|unci)\\b)? *)?(?:mukerrer[a-z]*|muk\\b\\.?)";   // «Mük.» kısaltması da
@@ -330,7 +330,7 @@
   // «S.»/«S:» yalnızca özgün metinde büyük S ise «sayı» sayılır (ayikla() denetler): küçük «s.» sayfa demektir.
   var A_KUNYE = new RegExp('(' + A_RG + ' *[:,]? *(?:\\( *)?(?:(?:tarihi? *(?:ve *sayisi)?|\\bt *[.:]) *:? *)?(' + A_TARIH + ') *(?:[,/;-] *)*(?:' + A_RG + ' *)?)' +
     '(?:(?:sayisi|sayi|no) *\\.? *:? *|\\b(s) *[.:] *)?(' + A_SAYI + ')(?: *-? *m *([1-9])\\b| *\\(? *(' + A_MUK + ') *\\)?)?' +
-    '(?! *(?:sayili\\b|numara|nolu|no\\b|kanun|\\.? *(?:madde|fikra|bent)))', 'g');
+    '(?! *(?:sayili\\b|numara|nolu|no\\b|kanun(?! *(?:numarasi|no\\b))|\\.? *(?:madde|fikra|bent)))', 'g');   // sonra gelen «Kanun Numarası» yeni bir künyedir
   // ibare önce: «Resmî Gazete'nin 1 Temmuz 2012 tarihli ve 28340 sayılı nüshasında», «Resmî Gazete'de 12.10.2004 tarih ve 25611 sayı ile»
   // → tarih, sayı, mükerrer, mükerrer. Sayıdan sonra yalnızca nüsha/sayı(sında), «ile», «'de yayımlan…», kapanış noktalaması, metnin
   // sonu ya da başka bir ibare gelebilir: «Resmî Gazete'de 26/9/2004 tarihli ve 5237 sayılı Kanun» alınmaz.

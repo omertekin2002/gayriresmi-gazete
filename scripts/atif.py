@@ -173,7 +173,7 @@ class Cozumleyici:
         self.r_kunye = _re('(' + _A_RG + r' *[:,]? *(?:\( *)?(?:(?:tarihi? *(?:ve *sayisi)?|\bt *[.:]) *:? *)?(' + tarih + r') *(?:[,/;-] *)*'
                            r'(?:' + _A_RG + ' *)?)'
                            r'(?:(?:sayisi|sayi|no) *\.? *:? *|\b(s) *[.:] *)?(' + _A_SAYI + r')(?: *-? *m *([1-9])\b| *\(? *(' + _A_MUK + r') *\)?)?'
-                           r'(?! *(?:sayili\b|numara|nolu|no\b|kanun|\.? *(?:madde|fikra|bent)))')
+                           r'(?! *(?:sayili\b|numara|nolu|no\b|kanun(?! *(?:numarasi|no\b))|\.? *(?:madde|fikra|bent)))')   # sonra gelen «Kanun Numarası» yeni bir künyedir
         # ibare önce: «Resmî Gazete'nin <tarih> tarihli ve <sayı> sayılı nüshasında»; sayıdan sonra yalnızca izin verilen sözler
         self.r_once = _re(_A_RG + r' *,? *(' + tarih + r') *tarih(?:li|i|inde)?\b *,? *(?:ve +)?(' + _A_SAYI + r')(?: *\(? *(' + _A_MUK
                           + r') *\)?)? *sayi(?:li)?\b(?: *\(? *(' + _A_MUK + r') *\)?)?'
@@ -185,7 +185,7 @@ class Cozumleyici:
         # cozumle(): etiketi önce gelen mevzuat numarası («Kanun Numarası : 5237», «KHK No: 375», «Karar Sayısı : 2004/7»; bul.js
         # MEVZUAT_ETIKET), kanunun kabul tarihi (KABUL_TARIHI) ve Düstur'un tertip/cilt numaraları (DUSTUR) sorgudan çıkarılır
         self.r_mevzuat_etiket = _re(r'\b(?:kanun|khk|kararname|cbk|karar|bkk|yonetmeli[gk]|teblig|genelge)(?:u|si|i)? +(?:numarasi|no|sayisi)\b *\.? *:? *'
-                                    r'((?:\d{4} */ *)?\d+)(?!\d| *[./-] *\d)')
+                                    r'((?:\d{4} */ *)?\d+)(?!\d| *[./-] *\d| *(?:\. *)?(?:' + ay_re + '))')
         self.r_kabul_tarihi = _re(r'kabul +tarihi *:? *(?:' + tarih + ')')
         self.r_tarih_ay_tam = _re(r'^(\d{1,2}) *(?:\. *)?(' + ay_re + r')[a-z]* *,? *(\d{4})\Z')
 
@@ -287,16 +287,18 @@ class Cozumleyici:
             if 'mevzuatNo' not in s:
                 s['mevzuat'], s['mevzuatNo'] = True, m[2].replace(' ', '')
             return m[1] + ' '
+
         def mevzuat_etiket(m):
             if 'mevzuatNo' not in s:
                 s['mevzuat'], s['mevzuatNo'] = True, m[1].replace(' ', '')
             return ' '
 
-        def kabul_tarihi(m):
+        def kanun_bilgisi(m):   # kabul tarihi, Düstur tertip/cilt: kanunun bilgisi, Resmî Gazete'nin değil
             s['mevzuat'] = True
             return ' '
+
         q = self.r_mevzuat_etiket.sub(mevzuat_etiket, self.r_mevzuat_no.sub(mevzuat_no, q))
-        q = re.sub(' +', ' ', _DUSTUR.sub(' ', self.r_kabul_tarihi.sub(kabul_tarihi, q))).strip(' ')
+        q = re.sub(' +', ' ', _DUSTUR.sub(kanun_bilgisi, self.r_kabul_tarihi.sub(kanun_bilgisi, q))).strip(' ')
         if not q:
             return s
         t = alt = kisa = None

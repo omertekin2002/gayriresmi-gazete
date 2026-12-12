@@ -83,5 +83,7 @@
   {"q": "R.Gazete 12.10.2004/25611", "kart_sayisi": 1, "sinif": "uyusur", "ilk_baglanti": "/sayi/25611/"},
   {"q": "Yayımlandığı R.Gazete : Tarih : 9/7/2018 Sayı : 30473 (3. Mükerrer)", "sinif": "uyusur", "ilk_baglanti": "/sayi/30473/#m3"},
   {"q": "Resmî Gazete Sayısı: 25611", "kart_sayisi": 1, "ilk_baglanti": "/sayi/25611/", "icermez": ["mevzuat.gov.tr"], "not": "etiket bir kanun ya da karar adı değilse numara Resmî Gazete'nindir"},
-  {"q": "Sayı : 25611", "kart_sayisi": 1, "ilk_baglanti": "/sayi/25611/", "icermez": ["mevzuat.gov.tr"]}
+  {"q": "Sayı : 25611", "kart_sayisi": 1, "ilk_baglanti": "/sayi/25611/", "icermez": ["mevzuat.gov.tr"]},
+  {"q": "Yayımlandığı Düstur : Tertip : 5 Cilt : 43", "kart_sayisi": 1, "ilk_baglanti": "https://www.mevzuat.gov.tr/", "icermez": ["/sayi/5/", "/sayi/43/"], "not": "Düstur tertip/cilt numaraları Resmî Gazete sayısı değildir"},
+  {"q": "Karar Sayısı: 7 Ekim 2004", "ilk_baglanti": "/sayi/25606/", "icermez": ["/sayi/7/"], "not": "etiketten sonra gelen tarih mevzuat numarası sayılmaz"}
 ]
