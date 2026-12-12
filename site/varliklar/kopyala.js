@@ -1,13 +1,25 @@
 /* Atıf kopyalama: her biçimin yanındaki düğme metni ve «resmî değildir» dipnotunu panoya kopyalar.
    JavaScript yoksa bütün biçimler <details> içinde görünür ve elle seçilebilir. Tıklama belgeye bağlanır: sonradan eklenen
-   düğmeler de (/denetle/ sonuçları) çalışır; dipnot en yakın data-dipnot taşıyan kaptan gelir. */
+   düğmeler de (/denetle/ sonuçları) çalışır; dipnot en yakın data-dipnot taşıyan kaptan gelir. Sonuç düğmenin metninde ve
+   sayfanın tek canlı bölgesinde (#duyuru, site/sablon/sayfa.html) görünür: odaktaki düğmenin metin değişikliğini her ekran
+   okuyucu okumaz. */
 (function () {
   'use strict';
+  var duyuruZaman;
+  function duyur(metin) {
+    var d = document.getElementById('duyuru');
+    if (!d) return;
+    // önce boşaltılır: art arda iki kopyalama da okunur
+    d.textContent = '';
+    clearTimeout(duyuruZaman);
+    duyuruZaman = setTimeout(function () { d.textContent = metin; }, 60);
+  }
   function kopyala(metin, dugme) {
     function bitti(ok) {
-      var eski = dugme.getAttribute('data-ad') || dugme.textContent;
+      var eski = dugme.getAttribute('data-ad') || dugme.textContent, yazi = ok ? 'Kopyalandı' : 'Kopyalanamadı';
       dugme.setAttribute('data-ad', eski);
-      dugme.textContent = ok ? 'Kopyalandı' : 'Kopyalanamadı';
+      dugme.textContent = yazi;
+      duyur(yazi);
       setTimeout(function () { dugme.textContent = eski; }, 1600);
     }
     if (navigator.clipboard && window.isSecureContext) {
