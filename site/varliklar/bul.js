@@ -107,7 +107,8 @@
     if (/^(son|en son|sonuncu|son sayi|bugun|bugunku|guncel)$/.test(q)) { s.son = true; return s; }
     var gruplar = {};
     q = q.replace(GRUPLU, function (x, a, b, i) {
-      if (i && (/\d/.test(q.charAt(i - 1)) || (q.charAt(i - 1) === '.' && /\d/.test(q.charAt(i - 2))))) return x;   // tarihin ya da daha uzun bir sayının parçası
+      // tarihin ya da daha uzun bir sayının parçası: «12.10.2004», «01/05/27 588», «123.456»
+      if (i && (/\d/.test(q.charAt(i - 1)) || (q.charAt(i - 1) === '.' && /\d/.test(q.charAt(i - 2))) || TARIH_ONU.test(q.slice(0, i)))) return x;
       if (gruplar[+(a + b)] == null) gruplar[+(a + b)] = x;
       return a + b;
     });
@@ -321,8 +322,11 @@
   // Atıf yalnızca bir Resmî Gazete ibaresine bağlı tarih + sayıdır; «… tarihli ve 5237 sayılı Kanun» gibi atıflar alınmaz.
   // Binlik ayırıcılı numara («25.611», «25 611»; boşluk NBSP ya da dar boşluk da olabilir, katlama onları ' ' yapar): 1–2 hane, tek
   // bir «.» ya da boşluk, tam üç hane. Arkasından rakam, «.rakam» ya da « üç hane» gelmez: tek grup (numaralar en çok beş hanedir;
-  // «25.611.000» birleştirilmez). Önünde rakam ya da «rakam.» olmamasını cozumle() denetler («12.10.2004», «1.12.345», «123.456»).
+  // «25.611.000» birleştirilmez). Önünde rakam, «rakam.» ya da bir tarihin gün ve ayı olmamasını cozumle() denetler.
   var GRUPLU = /(\d{1,2})[. ](\d{3})(?!\d|\.\d| \d{3}(?!\d))/g;
+  // önünde aynı ayırıcıyla iki parça varsa ilk grup bir tarihin parçasıdır ya da birleşince tarih olur: iki haneli yıl «01/05/27 588»,
+  // ISO günü «2004-10-12 345», «12/10/04/25.611» (birleşince «10/04/2561»). Bunlar birleştirilmez; «09.11.82/17.863» birleşir.
+  var TARIH_ONU = /\d{1,2}\s*([.\/-])\s*\d{1,2}\s*\1\s*$/;
   var A_YIL = '(?:\\d{4}|\\d{2})';   // iki haneli yıl da: «12.10.04 tarihli ve 25611 sayılı Resmî Gazete»
   var A_TARIH = '\\b(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2} *\\. *\\d{1,2} *\\. *' + A_YIL + '|\\d{1,2} */ *\\d{1,2} */ *' + A_YIL + '|\\d{1,2} *- *\\d{1,2} *- *' + A_YIL + '|' +
     '\\d{1,2} *(?:\\. *)?(?:' + AY_RE + ')[a-z]* *,? *\\d{4})(?!\\d)';

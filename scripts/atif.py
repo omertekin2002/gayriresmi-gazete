@@ -292,7 +292,7 @@ class Cozumleyici:
 
         def grupla(m):
             i = m.start()
-            if i and (q[i - 1] in _RAKAMLAR or (q[i - 1] == '.' and i > 1 and q[i - 2] in _RAKAMLAR)):
+            if i and (q[i - 1] in _RAKAMLAR or (q[i - 1] == '.' and i > 1 and q[i - 2] in _RAKAMLAR) or _TARIH_ONU.search(q, 0, i)):
                 return m[0]
             gruplar.setdefault(int(m[1] + m[2]), m[0])
             return m[1] + m[2]
@@ -714,8 +714,10 @@ _RAKAM = _re(r'\d+')
 _RAKAM_DISI = _re(r'\D')
 _RAKAMLAR = '0123456789'
 # binlik ayırıcılı numara (bul.js GRUPLU): 1–2 hane, tek «.» ya da boşluk, tam üç hane; arkasından rakam, «.rakam» ya da « üç hane»
-# gelmez (tek grup). Önünde rakam ya da «rakam.» olmamasını cozumle() denetler («12.10.2004», «1.12.345», «123.456»).
+# gelmez (tek grup). Önünde rakam, «rakam.» ya da aynı ayırıcıyla iki parça (_TARIH_ONU) olmamasını cozumle() denetler («12.10.2004»,
+# «1.12.345», «123.456», «01/05/27 588», «2004-10-12 345», «12/10/04/25.611» birleşince «10/04/2561» olurdu; «09.11.82/17.863» birleşir).
 _GRUPLU = _re(r'(\d{1,2})[. ](\d{3})(?!\d|\.\d| \d{3}(?!\d))')
+_TARIH_ONU = _re(r'\d{1,2}\s*([./-])\s*\d{1,2}\s*\1\s*\Z')
 
 
 # ----------------------------------------------------------------------------- varsayılan veri ve kök adres

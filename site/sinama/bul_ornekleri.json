@@ -105,5 +105,8 @@
   {"q": "123.456", "ilk_baglanti": "/sayi/123/", "icermez": ["olarak okundu", "/sayi/23456/"], "not": "üç haneli ilk grup: birleştirilmez"},
   {"q": "1.2345", "icermez": ["olarak okundu", "/sayi/12345/", "/sayi/1234/"], "not": "dört haneli ikinci grup: birleştirilmez"},
   {"q": "25.611.000", "icermez": ["/sayi/25611/", "olarak okundu"], "not": "iki grup: 25611 okunmaz"},
-  {"q": "RG 1.1.21/1", "sinif": "uyusmaz", "ilk_baglanti": "/sayi/1/", "icerir": ["21 yılı 1921 ve 2021 olarak denendi"], "icermez": ["numarası"], "not": "tarih içinde birleştirme yok: bugünkü yanıt"}
+  {"q": "RG 1.1.21/1", "sinif": "uyusmaz", "ilk_baglanti": "/sayi/1/", "icerir": ["21 yılı 1921 ve 2021 olarak denendi"], "icermez": ["numarası"], "not": "tarih içinde birleştirme yok: bugünkü yanıt"},
+  {"q": "RG 01/05/27 588 M1", "sinif": "uyusur", "ilk_baglanti": "/sayi/588/#m1", "icermez": ["/sayi/8/", "numarası"], "not": "tarihin iki haneli yılı arkasındaki numarayla birleştirilmez"},
+  {"q": "RG 01-05-27 588 M1", "sinif": "uyusur", "ilk_baglanti": "/sayi/588/#m1", "icermez": ["/sayi/8/", "numarası"]},
+  {"q": "1982-11-09 863", "sinif": "uyusmaz", "ilk_baglanti": "/sayi/863/", "icermez": ["numarası"], "not": "ISO tarihin günü arkasındaki numarayla birleştirilmez"}
 ]
