@@ -130,6 +130,18 @@ boşluklar korunur. Okur böylece işaretlenmemiş bir atfı görüp Ara sayfas�
 `site/sinama/metin_ornekleri.json` (isteğe bağlı `alinti`: beklenen alıntılar); derleme kapısı (`js_sinamalari`, işaretli
 metin için `isaret_denetimi`) ve `tests/test_atif.py` ikisini de sınar. Sayfa site haritasındadır.
 
+**CSV olarak indir** (issue #27): en az bir atıf bulunduysa sayım satırının yanında «CSV olarak indir» düğmesi çıkar. Dosya
+(`atif-denetimi.csv`) tarayıcıda `bul.js` `denetimCsv()` ile üretilir ve bir `Blob` olarak indirilir; hiçbir istek
+gönderilmez, metin yine tarayıcıdan çıkmaz. Kolonlar: `sira`, `alinti` (boşlukları tekleştirilmiş alıntı), `atif`, `sonuc`
+(uyuşuyor / uyuşmuyor / çözülemedi), `atif_onerisi` (yalnızca uyuşan atıfta), `baglanti` (kartın ilk bağlantısı, tam adres).
+Virgülle ayrılır; virgül, «"», CR ya da LF içeren hücre tırnak içine alınır ve «"» ikilenir; satır sonları `\n`, sonda bir
+satır sonu. «=», «+», «-», «@», sekme ya da CR ile başlayan hücrenin başına «'» eklenir (yapıştırılan metin tabloya formül
+sokamaz). İndirilen dosya Excel Türkçe harfleri doğru göstersin diye UTF-8 BOM ile başlar; geri kalanı
+`python3 scripts/atif.py --metin <dosya> --csv --kok-url <sitenin kökü>` çıktısıyla bayt bayt aynıdır (`denetim_csv()`,
+BOM yok). `tests/test_atif.py` iki uygulamayı bütün metin örnekleriyle node üzerinden bayt bayt karşılaştırır; derleme
+kapısı (`js_sinamalari`, `csv_denetimi`) JavaScript çıktısını csv modülüyle okur ve başlığı, atıf başına bir satırı ve sonuç
+sözcüklerini sınar. İndirme `#duyuru`'ya «CSV indirildi» yazar.
+
 **Ekran okuyucu ve klavye** (issue #25): her sayfada tek bir canlı bölge vardır, `site/sablon/sayfa.html`'deki görünmez
 `#duyuru` (`role="status"`). Yanıt kartları canlı bölgede durmaz. Arama kutusunda yazmaya ara verilince (`bul.js`
 `DUYURU_BEKLE`) yalnızca kısa bir özet okunur, ör. «1 yanıt: Tarih ile sayı uyuşuyor.», ve özet değişmedikçe yeniden yazılmaz.

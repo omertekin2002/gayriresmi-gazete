@@ -75,7 +75,7 @@ python3 scripts/site_uret.py --denetle           # bütün site + derleme kapıl
 python3 scripts/site_uret.py --yil 1982          # tek yıllık hızlı önizleme
 python3 scripts/atif_dogrula.py                  # atıf karşılaştırmasını kanıtlardan yeniden hesaplar, hiçbir şey yazmaz
 python3 scripts/atif.py "RG 09.11.1982/17863"    # bir atfı arama kutusuyla aynı biçimde çözer (--json); hiçbir şey yazmaz
-python3 scripts/atif.py --metin karar.txt        # bir metindeki bütün atıfları /denetle/ sayfası gibi denetler («-»: stdin; --json)
+python3 scripts/atif.py --metin karar.txt        # bir metindeki bütün atıfları /denetle/ sayfası gibi denetler («-»: stdin; --json, --csv)
 python3 -B -m unittest discover -s tests -v      # sınamalar (ağa çıkmaz, depoya yazmaz; CI: .github/workflows/sinama.yml)
 scripts/guncelle.sh                              # elle günlük rutin: yeni sayılar → site denetimi → commit → onaylı push
 ```
