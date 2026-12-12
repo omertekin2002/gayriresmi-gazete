@@ -44,6 +44,12 @@ EK_GIRDILER = [
     '17863/1/12', '1.2.3', '1.2.33', '12.10.04.2005', 'RG 12.10.04/25611 sayılı Kanun', '26/9/04 tarihli ve 5237 sayılı Kanun', '5/3/21',
     '5/3/21/31411', '5/3/21/99999', '15.07.21/99999', '15.07.21 M1', '01.05.27 588 M1', '30473/3 12.10.04', '9 - 11 - 82 / 17863', '1.5.27',
     'RG 9.11.82 / 17863 / M1', '12.10.04/12', '33452 15.07.21',
+    # issue #33: binlik ayırıcılı sayı numaraları
+    '25.611/1', '25 611 2. Mükerrer', '9.11.1982 17.863', 'RG 09.11.82/17.863', '12.10.04 123', '15.07.21 123', 'RG 12.10.004/25611',
+    '1.12.345', 's.25.611', 'S.25.611', '12 345 678', '1 234 567', '25 611 000', '25.611 000', '00.000', '05.611', '12.100',
+    '33452 33.453', '25611 25.611', 'RG 12.10.2004/25.611 M1', '12.10.2004/25.611/1', '5.237 sayılı Kanun 17.863',
+    '26/9/2004 tarihli ve 5.237 sayılı Türk Ceza Kanunu', 'Kanun Numarası : 5.237 Yayımlandığı R.Gazete : Tarih : 12/10/2004 Sayı : 25.611',
+    '1.5.1927/588', '25,611', '25.6111', '2.5.611', 'RG 12.10.2004 25 611', '25  611', '25\u2009611', '1 25.611',
 ]
 # Metin denetimi (ayikla, denetle) için ek girdiler: Unicode boşluklar, satır sonları, İ/ı, ekler, ayrık yazılmış işaretler,
 # astral karakterler (JavaScript yerleri UTF-16 birimiyle sayar: onlarda yalnızca alıntılar karşılaştırılır).
@@ -75,6 +81,11 @@ EK_METINLER = [
     'RG 01.01.21/1', 'RG 31.02.82/1', 'RG 12.10.04, s. 3', '12.10.04 tarihli ve 25611 sayılı', 'RG 15.07.21/99999', 'RG 15.07.21/123 M1',
     'RG 01.05.27/588 M1', 'RG 9.11.82 - 17863 sayılı Kanun', '12/10/04 tarihli ve 25611 (Mükerrer) sayılı Resmî Gazete', 'RG 12.10.004/25611',
     'RG T: 12.10.04 S: 25611', '(RG: 12.10.04, S. 25611)',
+    # issue #33: binlik ayırıcılı sayı numaraları
+    'RG 12.10.2004/25.611 M1', 'RG 12.10.2004 / 25 611', 'RG 12.10.2004/25  611', 'RG 12.10.2004/25.6111', 'RG 12.10.2004/25.611.0',
+    'RG 12.10.2004/25.611 000', 'RG 12.10.2004 25 611 2. Mükerrer', 'RG: 12.10.2004, 25.611 sayılı Kanun', 'RG 15.07.21/31.542',
+    "Resmî Gazete'nin 12.10.2004 tarihli ve 25.611 sayılı nüshasında", '12/10/2004 tarihli ve 25.611 (Mükerrer) sayılı Resmî Gazete',
+    'RG 12.10.2004/25\u202f611', 'RG T: 12.10.2004 S: 25.611', 'RG 12.10.2004/99.999',
 ]
 # issue #27: denetim_csv()/denetimCsv() için elle kurulmuş denetim sonuçları. ayikla() bunları üretemez (alıntı hep bir tarih ya da
 # ibareyle başlar; «"», satır sonu ya da formül işareti taşımaz); tırnaklama ve formül koruması yine de iki dilde aynı sınanır.
@@ -312,6 +323,58 @@ class Beklentiler(Ortak):
         self.assertEqual(self.R.ayikla('(RG: 12.10.2004, 5237 sayılı Kanun) RG 12.10.2004 5237 Kanun'), [])
         self.assertEqual([a['atif'] for a in self.R.ayikla("R. Gazete'de 9/7/2018 Sayı : 30473 (3. Mükerrer), R.Gazetenin 12.10.2004/25611")],
                          ['09.07.2018/30473 M3', '12.10.2004/25611'])
+
+    def test_binlik_ayirici(self):
+        # issue #33: «25.611», «25 611» tek numaradır (1–2 hane, tek «.» ya da boşluk, tam üç hane); tarihin ya da daha uzun bir
+        # sayının parçası birleştirilmez
+        c = self.R.cozumle
+        self.assertEqual(c('RG 12.10.2004/25.611'), {'ham': 'RG 12.10.2004/25.611', 'tarih': '2004-10-12', 'n': 25611, 'grup': '25.611'})
+        for q in ('25.611', 'RG 25.611', 'S. 25.611', 's.25.611', '25 611', '25\u00a0611', '25\u202f611', '25 611 sayılı Resmî Gazete',
+                  '12.10.2004 tarihli ve 25.611 sayılı Resmî Gazete', '12/10/2004 tarih ve 25.611 sayılı RG'):
+            with self.subTest(q=q):
+                self.assertEqual(c(q)['n'], 25611)
+                self.assertIn(c(q)['grup'], ('25.611', '25 611'))
+        self.assertEqual(c('25.611 M1'), {'ham': '25.611 M1', 'k': 1, 'n': 25611, 'grup': '25.611'})
+        self.assertEqual(c('25.611/1'), {'ham': '25.611/1', 'k': 1, 'n': 25611, 'grup': '25.611'})
+        self.assertEqual(c('5.237 sayılı Kanun'), {'ham': '5.237 sayılı Kanun', 'mevzuat': True, 'mevzuatNo': '5237'})
+        self.assertEqual(c('Kanun No: 5.237'), {'ham': 'Kanun No: 5.237', 'mevzuat': True, 'mevzuatNo': '5237'})
+        # birleştirilmeyenler: bugünkü yanıt kalır
+        for q, n in (('12.10', 12), ('123.456', 123), ('25.611.000', 25), ('25 611 000', 25), ('12 345 678', 12), ('1.12.345', 1),
+                     ('25.6111', 25), ('RG 09.11.82/17863', 17863), ('588/1', 588), ('30473 M2', 30473), ('25,611', 25)):
+            with self.subTest(q=q):
+                s = c(q)
+                self.assertNotIn('grup', s)
+                self.assertEqual(s.get('n'), n)
+        self.assertEqual(c('12.10.2004'), {'ham': '12.10.2004', 'tarih': '2004-10-12'})
+        self.assertEqual(c('1.2345'), {'ham': '1.2345', 'ay': [2345, 1]})
+        self.assertEqual(c('RG 1.1.21/1')['n'], 1)
+        # kartlar: not kartın sonunda; listenin sonrasındaki numara için o numaranın yanıtı
+        y = self.R.yanitlar('RG 12.10.2004/25.611')
+        self.assertEqual([(x['sinif'], x['href'], x['notlar']) for x in y], [('uyusur', '/sayi/25611/', ['25.611 numarası 25611 olarak okundu.'])])
+        y = self.R.yanitlar('25.611 M1')
+        self.assertEqual([(x['href'], x['notlar']) for x in y],
+                         [('/sayi/25611/', ['Bu numaranın mükerreri yok.', '25.611 numarası 25611 olarak okundu.'])])
+        y = self.R.yanitlar('99.999')
+        self.assertEqual(len(y), 1)
+        self.assertEqual(y[0]['satirlar'][0], 'Sayı 99999 henüz listede yok.')
+        self.assertEqual(y[0]['satirlar'][-1], '99.999 numarası 99999 olarak okundu.')
+        y = self.R.yanitlar('RG 12.10.2004/12.345')[0]   # uyuşmayan atıfta da not
+        self.assertEqual((y['sinif'], y['satirlar'][-1]), ('uyusmaz', '12.345 numarası 12345 olarak okundu.'))
+        self.assertEqual([x['tur'] for x in self.R.yanitlar('1.982')], ['sayi'])   # yıl kartı yok
+        self.assertEqual([x['tur'] for x in self.R.yanitlar('1982')], ['yil', 'sayi'])
+        self.assertEqual([x['tur'] for x in self.R.yanitlar('5.237 sayılı Kanun')], ['yardim'])
+        # metin: numara birleşik yazılır, alıntı bütün numarayı kapsar
+        metin = 'RG 01.06.2005, S. 25.832 ve Kanun, 12.10.2004 tarihli ve 25.611 sayılı Resmî Gazete’de yayımlandı.'
+        self.assertEqual([(a['atif'], a['metin']) for a in self.R.ayikla(metin)],
+                         [('01.06.2005/25832', 'RG 01.06.2005, S. 25.832'), ('12.10.2004/25611', '12.10.2004 tarihli ve 25.611 sayılı Resmî Gazete’de')])
+        self.assertEqual([d['sonuc'] for d in self.R.denetle(metin)], ['uyusur', 'uyusur'])
+        for metin in ('RG 12.10.2004/25.611.000', 'RG: 12.10.2004, 5.237 sayılı Kanun', 'RG 12.10.2004/25.6111'):
+            with self.subTest(metin=metin):
+                self.assertEqual(self.R.ayikla(metin), [])
+        csv_ = A.denetim_csv(self.R.denetle('RG 12.10.2004/25.611'), CSV_KOK)
+        self.assertEqual(csv_.splitlines()[1],
+                         '1,RG 12.10.2004/25.611,12.10.2004/25611,uyuşuyor,12.10.2004 tarihli ve 25611 sayılı Resmî Gazete,'
+                         'https://ornek.org/gg/sayi/25611/')
 
     def test_metin_ornekleri(self):
         # site/sinama/metin_ornekleri.json: her metnin atıfları (sırasıyla) ve sonuçları (site_uret.js_sinamalari ile aynı)

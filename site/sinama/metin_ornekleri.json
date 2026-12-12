@@ -49,5 +49,9 @@
   {"metin": "Cumhurbaşkanlığı Kararnamesi Numarası: 1\nYayımlandığı R.Gazete : Tarih : 10/7/2018 Sayı : 30474", "atif": ["10.07.2018/30474"], "sinif": ["uyusur"]},
   {"metin": "Değişiklik: R.Gazete 12.10.2004/25611 ve R. Gazete'de 9/7/2018 Sayı : 30473 (3. Mükerrer)", "atif": ["12.10.2004/25611", "09.07.2018/30473 M3"], "sinif": ["uyusur", "uyusur"], "alinti": ["R.Gazete 12.10.2004/25611", "R. Gazete'de 9/7/2018 Sayı : 30473 (3. Mükerrer)"]},
   {"metin": "Kanun Numarası : 7334\nKabul Tarihi : 20/7/2021\nYayımlandığı R.Gazete : Tarih : 28/7/2021 Sayı : 31551\nKanun Numarası : 5237\nKabul Tarihi : 26/9/2004\nYayımlandığı R.Gazete : Tarih : 12/10/2004 Sayı : 25611", "atif": ["28.07.2021/31551", "12.10.2004/25611"], "sinif": ["uyusur", "uyusur"], "not": "arka arkaya iki künye: sonra gelen «Kanun Numarası» önceki atfı düşürmez"},
-  {"metin": "Yayımlandığı R.Gazete : Tarih : 12/10/2004 Sayı : 25611 Kanun Numarası : 5237", "atif": ["12.10.2004/25611"], "sinif": ["uyusur"]}
+  {"metin": "Yayımlandığı R.Gazete : Tarih : 12/10/2004 Sayı : 25611 Kanun Numarası : 5237", "atif": ["12.10.2004/25611"], "sinif": ["uyusur"]},
+  {"metin": "RG 01.06.2005, S. 25.832", "atif": ["01.06.2005/25832"], "sinif": ["uyusur"], "alinti": ["RG 01.06.2005, S. 25.832"], "not": "binlik ayırıcılı sayı numarası (issue #33)"},
+  {"metin": "Kanun, 12.10.2004 tarihli ve 25.611 sayılı Resmî Gazete’de yayımlandı.", "atif": ["12.10.2004/25611"], "sinif": ["uyusur"], "alinti": ["12.10.2004 tarihli ve 25.611 sayılı Resmî Gazete’de"]},
+  {"metin": "Bkz. RG 12.10.2004/25.611 ve Resmî Gazete (12.10.2004, 25 611); ayrıca Resmî Gazete'nin 09.11.82 tarihli ve 17 863 sayılı nüshası.", "atif": ["12.10.2004/25611", "12.10.2004/25611", "09.11.1982/17863"], "sinif": ["uyusur", "uyusur", "uyusur"], "alinti": ["RG 12.10.2004/25.611", "Resmî Gazete (12.10.2004, 25 611)", "Resmî Gazete'nin 09.11.82 tarihli ve 17 863 sayılı"]},
+  {"metin": "RG 12.10.2004/25.611.000 ve (RG: 12.10.2004, 5.237 sayılı Kanun)", "atif": [], "not": "iki grup ve kanun numarası atıf değildir"}
 ]
