@@ -6,6 +6,7 @@
   python3 scripts/atif.py --json "RG 08.12.2001/24670"       # yapılandırılmış yanıtlar (JSON)
   python3 scripts/atif.py --metin karar.txt                  # bir metindeki bütün atıflar (sitedeki /denetle/ sayfası)
   pbpaste | python3 scripts/atif.py --metin - --json         # metin standart girdiden
+  python3 scripts/atif.py --metin karar.txt --csv > denetim.csv  # aynı denetim CSV olarak (sitedeki «CSV olarak indir»)
 
 Yalnızca Python standart kütüphanesi ve deponun data/ dosyaları (scripts/olgular.py Veri()); ağa çıkmaz, hiçbir dosyaya
 yazmaz. Çözümleyici verisi sitedekiyle aynıdır (olgular.Veri.arama_verisi(): sitede <script id="rg-veri">).
@@ -15,6 +16,7 @@ değerleri döndürür; yanitlar() aynı sırayla aynı kartları üretir, ama H
 satirlar, notlar, baglantilar, çözülen sayi/mukerrer/tarih). tests/test_atif.py ikisini site/sinama/ örnekleriyle node
 üzerinden karşılaştırır; bul.js değişirse bu dosya da aynı biçimde değişmelidir. ayikla() ve denetle() de öyle: bir metindeki
 Resmî Gazete atıflarını (yalnızca bir Resmî Gazete ibaresine bağlı tarih + sayı; «… sayılı Kanun» değil) sırayla çıkarır.
+denetim_csv() de bul.js denetimCsv() ile aynı baytları üretir.
 
 Bağlantılar: --json çıktısında «href» sitenin içindeki yol (ör. /sayi/17863/) ya da tam bir dış adres, «url» tam adres.
 Kök adres site/ayarlar.json «kok_url»'den gelir; boşsa deponun GitHub Pages proje adresi (depo_url'den), --kok-url ile
@@ -644,9 +646,32 @@ def satir(k, kok):
 
 
 SONUC_ADI = {'uyusur': 'uyuşuyor', 'uyusmaz': 'uyuşmuyor', 'cozulemedi': 'çözülemedi'}
+CSV_BASLIK = ('sira', 'alinti', 'atif', 'sonuc', 'atif_onerisi', 'baglanti')
+_CSV_FORMUL = ('=', '+', '-', '@', '\t', '\r')
 
 
-def metin_denetimi(R, yol, json_mu, kok):
+def _csv_hucre(x):
+    """bul.js csvHucre(): formül gibi başlayan hücreye «'» eklenir; virgül, «"», CR ya da LF içeren hücre tırnaklanır."""
+    x = '' if x is None else str(x)
+    if x[:1] in _CSV_FORMUL:
+        x = "'" + x
+    if any(c in x for c in ',"\r\n'):
+        x = '"' + x.replace('"', '""') + '"'
+    return x
+
+
+def denetim_csv(ds, kok):
+    """denetle() sonuçları CSV olarak, bul.js denetimCsv() ile bayt bayt aynı (BOM yok, «\\n» satır sonları, sonda bir satır
+    sonu). Kolonlar: sira, alinti (boşlukları tekleştirilmiş alıntı), atif, sonuc (uyuşuyor / uyuşmuyor / çözülemedi),
+    atif_onerisi (yalnızca uyuşan atıfta), baglanti (kartın ilk bağlantısı; site içi yol kok ile mutlak yapılır)."""
+    satirlar = [CSV_BASLIK]
+    for n, d in enumerate(ds, 1):
+        satirlar.append((n, _BOSLUK.sub(' ', d['metin']).strip(_BOS), d['atif'], SONUC_ADI[d['sonuc']], d['kopya'] or '',
+                         mutlak(d['kart']['href'], kok) or ''))
+    return ''.join(','.join(map(_csv_hucre, s)) + '\n' for s in satirlar)
+
+
+def metin_denetimi(R, yol, json_mu, kok, csv_mu=False):
     """--metin: metindeki her atıf için (metin sırasıyla) alıntı ve ilk yanıt; sonda bir özet satırı."""
     if yol == '-':
         metin = sys.stdin.read()
@@ -654,6 +679,11 @@ def metin_denetimi(R, yol, json_mu, kok):
         with open(yol, encoding='utf-8', newline='') as f:
             metin = f.read()
     ds = R.denetle(metin)
+    if csv_mu:   # baytlar olduğu gibi (UTF-8, «\n»): sitenin indirdiği dosyayla BOM dışında aynı
+        sys.stdout.flush()
+        sys.stdout.buffer.write(denetim_csv(ds, kok).encode('utf-8'))
+        sys.stdout.buffer.flush()
+        return 0
     if json_mu:
         for d in ds:
             d['kart']['url'] = mutlak(d['kart']['href'], kok)
@@ -679,14 +709,19 @@ def main(argv=None):
     ap.add_argument('atif', nargs='*', help='atıf, tarih ya da sayı (ör. "RG 09.11.1982/17863", "17863", "30473 M2")')
     ap.add_argument('--metin', metavar='DOSYA', help='bu metindeki bütün atıfları denetle («-»: standart girdi)')
     ap.add_argument('--json', action='store_true', help='yanıtları yapılandırılmış JSON olarak yaz')
+    ap.add_argument('--csv', action='store_true', help='--metin denetimini CSV olarak yaz (sitedeki «CSV olarak indir» gibi; BOM yok)')
     ap.add_argument('--kok-url', default=None, help='bağlantıların kökü (yoksa site/ayarlar.json, o da boşsa GitHub Pages adresi)')
     a = ap.parse_args(argv)
     if bool(a.atif) == bool(a.metin):
         ap.error('ya atıflar ya da --metin verin (ikisi birden değil)')
+    if a.csv and a.json:
+        ap.error('--csv ile --json birlikte verilemez')
+    if a.csv and not a.metin:
+        ap.error('--csv yalnızca --metin ile kullanılır')
     kok = (a.kok_url or '').rstrip('/') or kok_adres(ayarlar())
     R = varsayilan()
     if a.metin:
-        return metin_denetimi(R, a.metin, a.json, kok)
+        return metin_denetimi(R, a.metin, a.json, kok, a.csv)
     if a.json:
         out = []
         for q in a.atif:
