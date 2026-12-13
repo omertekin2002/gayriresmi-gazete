@@ -527,7 +527,7 @@ class Beklentiler(Ortak):
                 for d in ds:
                     self.assertEqual(o['metin'][d['bas']:d['son']], d['metin'])
                     if d['kopya']:
-                        self.assertEqual(d['sonuc'], 'uyusur')
+                        self.assertIn(d['sonuc'], ('uyusur', 'tarih'))
 
     def test_ayikla_uzun_bosluk(self):
         # #35 incelemesi: gün adı ve sayı önce desenleri uzun boşluk dizilerinde geri izlemeyle yavaşlamaz (« *,? *» yerine «(?: *,)? *»)
@@ -537,7 +537,8 @@ class Beklentiler(Ortak):
                       '12.10.2004' + b + 'Salı' + b + 'x', 'RG 25611,' + b + '12.10.2004' + b + 'Salı' + b + 'tarihli'):
             with self.subTest(metin=metin[:20]):
                 t = time.monotonic()
-                self.assertEqual(self.R.ayikla(metin), [])
+                # «RG <boşluk> 12.10.2004» sayısız bir atıftır (yalnız tarih, #39); ötekilerde atıf yok
+                self.assertEqual([a['atif'] for a in self.R.ayikla(metin)], ['12.10.2004'] if metin.startswith('RG' + b) else [])
                 self.assertLess(time.monotonic() - t, 2.0)
 
     def test_ayikla(self):
@@ -568,6 +569,57 @@ class Beklentiler(Ortak):
         self.assertTrue(A.satir(d[0]['kart'], 'https://ornek.org').startswith('→ Sayı 30473 · 09.07.2018 · https://ornek.org/sayi/30473/\n'))
         d = self.R.denetle('RG 15.12.2099/99999')[0]
         self.assertEqual((d['sonuc'], d['kart']['satirlar'][0]), ('cozulemedi', 'Sayı 99999 henüz listede yok.'))
+
+    def test_yalniz_tarih(self):
+        # issue #39: sayısız, ibareye bitişik tarih bulunur ve kendi sonucunu alır; numaralı atfı bölmez, kanunun tarihini almaz
+        metin = ("5237 sayılı Türk Ceza Kanunu 12.10.2004 tarihli Resmî Gazete'de yayımlanmıştır.\n31.12.2004 tarihli Resmi Gazete'de\n"
+                 "1 Ekim 1924 tarihli Resmî Gazete\n26.09.2004 tarihli ve 5237 sayılı Türk Ceza Kanunu\nKabul Tarihi: 26.09.2004\n"
+                 "15.12.2099 tarihli Resmî Gazete")
+        ds = self.R.denetle(metin)
+        self.assertEqual([(d['atif'], d['sonuc'], d['kopya'], d['kart']['href']) for d in ds], [
+            ('12.10.2004', 'tarih', '12.10.2004 tarihli ve 25611 sayılı Resmî Gazete', '/sayi/25611/'),
+            ('31.12.2004', 'tarih', None, '/sayi/25687/'),
+            ('01.10.1924', 'uyusmaz', None, '/tarih/1924-10-01/'),
+            ('15.12.2099', 'cozulemedi', None, 'https://www.resmigazete.gov.tr/fihrist?tarih=2099-12-15')])
+        self.assertEqual([d['metin'] for d in ds][:2], ["12.10.2004 tarihli Resmî Gazete'de", "31.12.2004 tarihli Resmi Gazete'de"])
+        # kart arama kutusununkidir: yalnız tarih atfı ✓ almaz; mükerrerli gün yayın sayısını söyler, yayım olmayan gün komşu sayıları
+        self.assertEqual(ds[0]['kart'], self.R.yanitlar('12.10.2004')[0])
+        self.assertEqual(ds[1]['kart']['satirlar'][1], 'Bu numarayla 4 yayın: asıl sayı + 3 mükerrer. Aradığınız metin bir mükerrerde olabilir.')
+        self.assertIn('Bu tarihte Resmî Gazete yayımlanmadı.', ds[2]['kart']['satirlar'][1])
+        self.assertTrue(all(d['kart']['sinif'] == '' for d in ds))
+        self.assertEqual(sorted(ds[0]), ['atif', 'bas', 'kart', 'kopya', 'metin', 'son', 'sonuc'])
+        self.assertEqual(sorted(self.R.ayikla(metin)[0]), ['atif', 'bas', 'metin', 'son'])
+        # CSV: «yalnız tarih» sonucu; öneri yalnızca o gün tek yayın varsa
+        satirlar = list(csv.reader(io.StringIO(A.denetim_csv(ds, 'https://k'), newline='')))
+        self.assertEqual([x[3:5] for x in satirlar[1:]], [['yalnız tarih', '12.10.2004 tarihli ve 25611 sayılı Resmî Gazete'],
+                                                          ['yalnız tarih', ''], ['uyuşmuyor', ''], ['çözülemedi', '']])
+        # yalnız mükerrer yayımlanan gün: tek yayın, öneri mükerreri adlandırır; 1921 öncesi çözülemedi; geçersiz tarih uyuşmaz
+        d = self.R.denetle('01.05.1927 tarihli Resmî Gazete; 1.1.1921 tarihli Resmî Gazete; RG 31.02.2004')
+        self.assertEqual([(x['sonuc'], x['kopya']) for x in d], [('tarih', '01.05.1927 tarihli ve 588 (Mükerrer) sayılı Resmî Gazete'),
+                                                                 ('cozulemedi', None), ('uyusmaz', None)])
+        self.assertEqual(d[2]['kart']['satirlar'], ['Böyle bir tarih yok.'])
+        # iki haneli yıl: tek okuma dört haneli yazılır; iki okuma farklı sonuç verirse çözülemedi ve yıl yazıldığı gibi kalır
+        self.assertEqual([(x['atif'], x['sonuc'], x['kopya']) for x in self.R.denetle('RG 12.10.04; RG 12.10.24')],
+                         [('12.10.2004', 'tarih', '12.10.2004 tarihli ve 25611 sayılı Resmî Gazete'), ('12.10.24', 'cozulemedi', None)])
+        # numaralı atıf önce gelir: bölünmez, gölgelenmez; yanındaki yalnız tarih atfı ayrı bulunur
+        for q, bek in (("12.10.2004 tarihli Resmî Gazete'de ve 13.10.2004 tarihli ve 25612 sayılı Resmî Gazete'de",
+                        ['12.10.2004', '13.10.2004/25612']),
+                       ('Resmî Gazete Tarihi: 12.10.2004 Sayısı: 25611', ['12.10.2004/25611']),
+                       ("Resmî Gazete'nin 12.10.2004 tarihli ve 25611 sayılı nüshasında", ['12.10.2004/25611']),
+                       ('Resmî Gazete (12.10.2004, 25611)', ['12.10.2004/25611']), ('RG 12.10.2004/25611 M1', ['12.10.2004/25611 M1']),
+                       ('25611 sayılı ve 12.10.2004 tarihli Resmî Gazete', ['12.10.2004/25611']),
+                       ('Resmî Gazete (12.10.2004)', ['12.10.2004'])):
+            with self.subTest(q=q):
+                self.assertEqual([x['atif'] for x in self.R.ayikla(q)], bek)
+        self.assertEqual(self.R.ayikla('Resmî Gazete (12.10.2004)')[0]['metin'], 'Resmî Gazete (12.10.2004)')
+        # mevzuatın tarihi, ardından numara ya da mükerrer gelen tarih, ibaresiz tarih alınmaz
+        for q in ('26.09.2004 tarihli ve 5237 sayılı Türk Ceza Kanunu', 'Kabul Tarihi: 26.09.2004', "Resmî Gazete'de 26/9/2004 tarihli ve 5237 sayılı Kanun",
+                  '(RG: 12.10.2004, 5237 sayılı Kanun)', 'RG 12.10.2004 Mükerrer', '12.10.2004 tarihli Resmî Gazete (Mükerrer)',
+                  '12.10.2004 tarihli Mükerrer Resmî Gazete', '12.10.2004 tarihli Resmî Gazete 25611 sayısında',
+                  "Resmî Gazete'nin 12.10.2004 tarihli sayısı 25611", 'RG 12.10.2004 tarihli Yönetmelik', '12.10.2004 tarihinde yürürlüğe girer',
+                  'RG. 2004, 12.10.2004 tarihinde yürürlüğe girdi'):
+            with self.subTest(q=q):
+                self.assertEqual(self.R.ayikla(q), [])
 
     def test_yil_sayi(self):
         # issue #37: «yıl/sayı» atfında dört haneli, kapsamdaki numara yıldır; sonuç hiçbir zaman yıl numaralı sayı değildir
@@ -657,11 +709,13 @@ class Beklentiler(Ortak):
         with tempfile.TemporaryDirectory(prefix='gg-bicim-') as cikti:
             bicimler = S.Site(self.veri, A.ayarlar(), cikti, S.YEREL_KOK).denetle_bicimleri()
         self.assertTrue(any(f', S. {a.sayi}' in b for b in bicimler))
+        self.assertIn(f'{O.tarih_nokta(a.tarih)} tarihli Resmî Gazete', bicimler)   # yalnız tarih (#39)
         for b in bicimler:
             with self.subTest(bicim=b):
                 ds = self.R.ayikla(b)
                 self.assertEqual(len(ds), 1)
-                self.assertTrue(ds[0]['atif'].startswith(f'{O.tarih_nokta(a.tarih)}/{a.sayi}'), ds[0]['atif'])
+                at = ds[0]['atif']
+                self.assertTrue(at == O.tarih_nokta(a.tarih) or at.startswith(f'{O.tarih_nokta(a.tarih)}/{a.sayi}'), at)
 
     def test_denetim_csv(self):
         # issue #27: tırnaklama («"» ikilenir; virgül, CR, LF), formül koruması, boş ve dış bağlantı; boş sonuç yalnızca başlıktır
@@ -685,13 +739,13 @@ class Beklentiler(Ortak):
             ['3', 'RG 15.12.2099/99999', '15.12.2099/99999', 'çözülemedi', '', f'https://k/sayi/{self.veri.son_sayi}/'],
             ['4', 'Resmî Gazete 1.5.1927 sayı 588 M1', '01.05.1927/588 M1', 'uyuşuyor',
              '01.05.1927 tarihli ve 588 (Mükerrer) sayılı Resmî Gazete', 'https://k/sayi/588/#m1']])
-        # metin örnekleri: her biri csv modülüyle okunur, atıf başına bir satır, sonuç üç sözcükten biri
+        # metin örnekleri: her biri csv modülüyle okunur, atıf başına bir satır, sonuç dört sonuç adından biri
         for o in self.metinler:
             with self.subTest(metin=o['metin']):
                 satirlar = oku(A.denetim_csv(self.R.denetle(o['metin']), CSV_KOK))
                 self.assertEqual(satirlar[0], list(A.CSV_BASLIK))
                 self.assertEqual([x[2] for x in satirlar[1:]], o['atif'])
-                self.assertTrue(all(x[3] in ('uyuşuyor', 'uyuşmuyor', 'çözülemedi') for x in satirlar[1:]))
+                self.assertTrue(all(x[3] in ('uyuşuyor', 'uyuşmuyor', 'yalnız tarih', 'çözülemedi') for x in satirlar[1:]))
 
     def test_csv_kapisi(self):
         # site_uret.csv_denetimi (--denetle kapısı): doğru dosyayı geçirir, bozuk olanları yakalar
@@ -867,6 +921,15 @@ class KomutSatiri(unittest.TestCase):
         for d in out_crlf:
             self.assertEqual(crlf[d['bas']:d['son']], d['metin'])
         self.assertEqual(self.calistir('--metin', os.devnull).strip(), 'Metinde Resmî Gazete atfı bulunamadı.')
+        # issue #39: yalnız tarih atfı; özet satırı yeni sonucu sayar, mükerrerli günde kartın yayın sayısı yazılır
+        out = self.calistir_girdi("12.10.2004 tarihli Resmî Gazete'de\n31.12.2004 tarihli Resmi Gazete'de\n1 Ekim 1924 tarihli Resmî Gazete\n"
+                                  "26.09.2004 tarihli ve 5237 sayılı Türk Ceza Kanunu\n").strip().split('\n\n')
+        self.assertEqual(len(out), 4, out)
+        self.assertTrue(out[0].startswith("» «12.10.2004 tarihli Resmî Gazete'de» → 12.10.2004 · yalnız tarih\n→ Sayı 25611 · 12.10.2004"), out[0])
+        self.assertIn('    Atıf: 12.10.2004 tarihli ve 25611 sayılı Resmî Gazete', out[0])
+        self.assertIn('    Bu numarayla 4 yayın: asıl sayı + 3 mükerrer.', out[1])
+        self.assertTrue(out[2].startswith('» «1 Ekim 1924 tarihli Resmî Gazete» → 01.10.1924 · uyuşmuyor'), out[2])
+        self.assertEqual(out[3], '3 atıf: 0 uyuşuyor, 1 uyuşmuyor, 2 yalnız tarih, 0 çözülemedi.')
         # issue #21: ayraçlı künyenin alıntısı kapanış ayracıyla biter
         self.assertTrue(self.calistir_girdi('Resmî Gazete (12.10.2004, 25612).\n').startswith(
             '» «Resmî Gazete (12.10.2004, 25612)» → 12.10.2004/25612 · uyuşmuyor'))

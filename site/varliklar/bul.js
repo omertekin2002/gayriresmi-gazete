@@ -449,6 +449,20 @@
   var A_NO_YIL = new RegExp(A_RG_N + ' *[:,]? *(?:\\( *)?(' + A_SAYI3 + ') *\\/ *(\\d{4})(?!\\d)' + A_YSON, 'g');
   var A_YIL_TERS = new RegExp('\\b(\\d{4}) *\\/ *(' + A_YSAYI + ')(?: *\\(? *(' + A_MUK + ') *\\)?)? *sayili\\b *(?:\\(? *(' + A_MUK + ') *\\)? *)?' + A_RG +
     '(?: *\\( *(' + A_MUK + ') *\\)| *[-–—] *(' + A_MUK + '))?', 'g');
+  // yalnız tarih (#39; atif.py r_tduz, r_tonce): sayısız atıf, tarih ibareye bitişik olmalı. «12.10.2004 tarihli Resmî Gazete'de»,
+  // «12.10.2004 tarihinde Resmî Gazete'de» (→ tarih, gün adı) ve «Resmî Gazete'nin 12.10.2004 tarihli sayısında», «RG 12.10.2004»,
+  // «Resmî Gazete'de 12.10.2004 tarihinde yayımlanan» (→ tarih, gün adı). Ardından mükerrer gelirse alınmaz; bir numara gelirse (ibare
+  // sonda: «Sayı: N» ya da «N sayılı») alınmaz: «RG 12.10.2004 - 100.000 TL», «(RG: 12.10.2004, 5237 sayılı Kanun)». İbareden sonraki
+  // tarihten sonra «tarihli …» gelirse (sayı, nüsha ya da «yayımlan» olmadan) tarih başka bir mevzuatındır: «Resmî Gazete'de 26/9/2004
+  // tarihli ve 5237 sayılı Kanun» alınmaz. «N sayılı ve <tarih>» tarihi numaranındır (A_TVE); numaralı atfa değen eşleşme alınmaz (sorgulu()).
+  function tSon(no) { return "(?![a-z'])(?! *\\(? *" + A_MUK + '| *[-–—] *' + A_MUK + '| *[.,\\/;:-]? *(?:' + no + '))'; }
+  var A_TVE = /sayili *(?:, *)?(?:ve +)?$/;
+  // düzyazıda (tarihten sonra «tarihli», «sayısında», «yayımlanan» …) yalnızca etiketli ya da «sayılı» numara; künyede her numara
+  var T_DAR = tSon('(?:sayisi|sayi|no|s) *\\.? *:? *\\d|(?:ve +)?\\d+ *(?:sayi|nolu|numara)'), T_GENIS = tSon('(?:(?:sayisi|sayi|no|s) *\\.? *:? *)?(?:ve +)?\\d');
+  var A_TDUZ = new RegExp('(' + A_TARIH + ')(?:' + A_HG + ')? *(?:tarih(?:li|i|inde)?|gun(?:lu|unde)?)\\b(?: *,)? *' + A_RG + T_DAR, 'g');
+  var A_TONCE = new RegExp(A_RG_N + ' *[:,]? *(?:\\( *)?(?:(?:tarihi?|\\bt *[.:]) *:? *)?(' + A_TARIH + ')(?:' + A_HG + ')?' +
+    '(?: *(?:tarih(?:li|i|inde)?|gun(?:lu|unde)?)\\b *(?:sayi|nusha|yayimlan)[a-z]*\\b(?! *:? *\\d)' + T_DAR +
+    '|(?!(?:' + A_HG_K + ')? *(?:tarih|gun)[a-z]*\\b)' + T_GENIS + ')', 'g');
   var A_KAPA = / *\)/y;
   function tarihParcalari(t) {
     var m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/) || t.match(/^(\d{1,2}) *[.\/-] *(\d{1,2}) *[.\/-] *(\d{4}|\d{2})$/);
@@ -461,6 +475,12 @@
   function sorgulu(metin) {
     var s = String(metin), f = '', ix = [], i, j, m, out = [];
     for (i = 0; i < s.length; i++) { var k = harfKatla(s.charAt(i)); for (j = 0; j < k.length; j++) { f += k.charAt(j); ix.push(i); } }
+    // eşleşmenin sonu; ayraç açan atıf kapanış ayracını da alır: «Resmî Gazete (12.10.2004, 25611)»; atıftan önce açılmış ayraç alınmaz
+    function bitis(m) {
+      var uc = m.index + m[0].length, ac = m[0].split('(').length - m[0].split(')').length, kp;
+      while (ac-- > 0) { A_KAPA.lastIndex = uc; if (!(kp = A_KAPA.exec(f))) break; uc += kp[0].length; }
+      return uc;
+    }
     var bul = [], ilkYil = +V.bas.slice(0, 4), sonYil = +V.son.tarih.slice(0, 4);
     // [desen, tarih (yıl/sayı desenlerinde yıl), sayı, mükerrer grupları, M<k> grupları, «S» etiketi grubu (varsa 1. grup ibareden etikete
     //  kadarki kısımdır), gün adı grubu, numaradan önce «.», «/», «-» olamaz, yıl/sayı deseni]
@@ -480,7 +500,7 @@
         else if (muk) muk = (mk = muk.match(/^\d/)) ? 'M' + mk[0] : 'mükerrer';
         // gün adı yalnızca sorguya girer: kart, tarihe uymayan gün adını not eder (eslesmeKarti())
         var hg = d[6] && m[d[6]] ? ' ' + m[d[6]] : '';
-        var uc = m.index + m[0].length, ac = m[0].split('(').length - m[0].split(')').length, kp, t, yil, c, on;
+        var uc = bitis(m), t, yil, c, on;
         var no = +m[d[2]].replace(/\D/g, '');   // binlik ayırıcılı numara («25.611») birleştirilir
         if (d[8]) on = m[d[1]] + '/';
         else {
@@ -489,10 +509,20 @@
           if (yil.length === 2 && (c = cozumle(iki(t[2]) + '.' + iki(t[1]) + '.' + yil + '/' + no)).tarih && !c.denendi) yil = c.tarih.slice(0, 4);
           on = iki(t[2]) + '.' + iki(t[1]) + '.' + yil + '/';
         }
-        // ayraç açan atıf kapanış ayracını da alır: «Resmî Gazete (12.10.2004, 25611)»; atıftan önce açılmış ayraç alınmaz
-        while (ac-- > 0) { A_KAPA.lastIndex = uc; if (!(kp = A_KAPA.exec(f))) break; uc += kp[0].length; }
         bul.push({ i: m.index, j: uc, atif: on + no + (muk ? ' ' + muk : ''),
           sorgu: on + (m[d[2]].indexOf('.') >= 0 ? m[d[2]] : no) + (muk ? ' ' + muk : '') + hg });
+      }
+    });
+    // yalnız tarih (#39): numaralı bir atfa değen eşleşme alınmaz (atfı bölmez, gölgelemez). İki haneli yıl tek okumalıysa dört haneli yazılır.
+    var tam = bul.slice();
+    [A_TDUZ, A_TONCE].forEach(function (r) {
+      r.lastIndex = 0;
+      while ((m = r.exec(f))) {
+        var i0 = m.index, uc = bitis(m), t = tarihParcalari(m[1]), yil = t[0], c, on;
+        if (tam.some(function (b) { return b.i < uc && i0 < b.j; }) || A_TVE.test(f.slice(Math.max(0, i0 - 30), i0))) continue;
+        if (yil.length === 2 && (c = cozumle(iki(t[2]) + '.' + iki(t[1]) + '.' + yil)).tarih && !c.adaylar) yil = c.tarih.slice(0, 4);
+        on = iki(t[2]) + '.' + iki(t[1]) + '.' + yil;
+        bul.push({ i: i0, j: uc, atif: on, sorgu: on + (m[2] ? ' ' + m[2] : ''), yalniz: true });
       }
     });
     bul.sort(function (a, b) { return a.i - b.i || b.j - a.j; });
@@ -501,19 +531,33 @@
       if (b.i < son) return;   // çakışan eşleşme: önce başlayan (eşitse uzun olan) kalır
       son = b.j;
       var bas = ix[b.i], bit = b.j < f.length ? ix[b.j] : s.length;
-      out.push({ bas: bas, son: bit, metin: s.slice(bas, bit), atif: b.atif, sorgu: b.sorgu });
+      out.push({ bas: bas, son: bit, metin: s.slice(bas, bit), atif: b.atif, sorgu: b.sorgu, yalniz: b.yalniz });
     });
     return out;
   }
   function ayikla(metin) {
     return sorgulu(metin).map(function (a) { return { bas: a.bas, son: a.son, metin: a.metin, atif: a.atif }; });
   }
-  // her atıf için ilk yanıt kartı ve sonuç: uyusur, uyusmaz ya da cozulemedi (ilk kart nötr ya da tarih de sayı da listenin sonrasında)
+  // yalnız tarih atfının sonucu (#39): o gün yayın varsa «tarih» (nötr: karşılaştırılacak numara yok), yoksa uyusmaz, liste dışında cozulemedi
+  function tarihSonucu(t) { var b = gunBilgisi(t).tur; return b === 'asil' || b === 'istisna' ? 'tarih' : b === 'yok' ? 'uyusmaz' : 'cozulemedi'; }
+  // o günün tek yayını varsa tamamlanmış atıf; mükerrer de yayımlanmışsa hangi yayın olduğu belirsizdir: null
+  function tekYayin(t) {
+    var b = gunBilgisi(t), p = b.liste && b.liste.length === 1 && b.liste[0];
+    if (b.tur === 'asil' && D.charAt(Math.round((utc(t) - BAS) / GUN_MS)) === '1') return nokta(t) + ' tarihli ve ' + b.n + ' sayılı Resmî Gazete';
+    return p ? nokta(t) + ' tarihli ve ' + p[0] + ' (' + mukAd(t, p[1]) + ') sayılı Resmî Gazete' : null;
+  }
+  // her atıf için ilk yanıt kartı ve sonuç: uyusur, uyusmaz, tarih (yalnız tarih) ya da cozulemedi (ilk kart nötr ya da tarih de sayı da
+  // listenin sonrasında)
   function denetle(metin) {
     return sorgulu(metin).map(function (a) {
       // kart, numara metindeki gibi yazılmış sorgudan: «25.611» birleşir ve kart bunu söyler (cozumle() ile aynı okuma)
       var c = cozumle(a.sorgu), kartlar = yanitlar(a.sorgu), k = kartlar[0], sonuc = k.sinif, kopya = null, h;
-      if (c.tarih && c.n > V.son.sayi && gunBilgisi(c.tarih).tur === 'sonra') { sonuc = 'cozulemedi'; k = sonrakiKarti(c.n, grupNot(c)); }
+      if (a.yalniz) {
+        // kart arama kutusununkidir (tarihKarti(); geçersiz tarihte «Böyle bir tarih yok.»); iki haneli yılın iki okuması farklı sonuç verirse çözülemedi
+        sonuc = c.gecersiz ? 'uyusmaz' : tarihSonucu(c.tarih);
+        if (c.adaylar && tarihSonucu(c.adaylar[1]) !== sonuc) sonuc = 'cozulemedi';
+        if (sonuc === 'tarih' && !c.adaylar) kopya = tekYayin(c.tarih);
+      } else if (c.tarih && c.n > V.son.sayi && gunBilgisi(c.tarih).tur === 'sonra') { sonuc = 'cozulemedi'; k = sonrakiKarti(c.n, grupNot(c)); }
       else if (sonuc !== 'uyusur' && sonuc !== 'uyusmaz') sonuc = 'cozulemedi';
       h = +((k.href && k.href.match(/#m(\d+)$/) || [0, 0])[1]);
       if (sonuc === 'uyusur') {
@@ -525,7 +569,8 @@
   // yapıştırılan metin, denetle() sonuçlarıyla işaretlenmiş güvenli HTML olarak: her parça esc() ile kaçırılır, satır sonları
   // metinde kalır (CSS white-space: pre-wrap). n. atıfın işareti (#isaret-n) sonuç listesindeki satırına (#atif-n) bağlanır;
   // sonuç renkten başka bir simgeyle ve ekran okuyucuya yazıyla da verilir.
-  var SONUC_AD = { uyusur: 'uyuşuyor', uyusmaz: 'uyuşmuyor', cozulemedi: 'çözülemedi' }, SIMGE = { uyusur: '✓', uyusmaz: '✕', cozulemedi: '?' };
+  var SONUC_AD = { uyusur: 'uyuşuyor', uyusmaz: 'uyuşmuyor', tarih: 'yalnız tarih', cozulemedi: 'çözülemedi' },
+    SIMGE = { uyusur: '✓', uyusmaz: '✕', tarih: '→', cozulemedi: '?' };
   function isaretle(metin, ds) {
     var s = String(metin), h = '', i = 0;
     ds.forEach(function (d, n) {
@@ -632,18 +677,18 @@
   if (df) {
     var alan = document.getElementById('metin'), sonucKutu = document.getElementById('denetim'), bicimler = document.getElementById('bicimler');
     var ETIKET = { uyusur: '<span aria-hidden="true">✓</span> Uyuşuyor', uyusmaz: '<span aria-hidden="true">✕</span> Uyuşmuyor',
-      cozulemedi: '<span aria-hidden="true">?</span> Çözülemedi' };
+      tarih: '<span aria-hidden="true">→</span> Yalnız tarih', cozulemedi: '<span aria-hidden="true">?</span> Çözülemedi' };
     df.addEventListener('submit', function (e) {
       e.preventDefault();
       if (!alan.value.trim()) {
         sonucKutu.innerHTML = '<p class="ozet">Önce bir metin yapıştırın.</p>'; bicimler.hidden = true; duyur('Önce bir metin yapıştırın.', true); return;
       }
-      var ds = R.denetle(alan.value), say = { uyusur: 0, uyusmaz: 0, cozulemedi: 0 }, esc = R.esc;
+      var ds = R.denetle(alan.value), say = { uyusur: 0, uyusmaz: 0, tarih: 0, cozulemedi: 0 }, esc = R.esc;
       ds.forEach(function (d) { say[d.sonuc]++; });
       bicimler.hidden = ds.length > 0;
       sonucKutu.innerHTML = (ds.length ? '<div class="ozet-satir"><p class="ozet">' + ds.length + ' atıf bulundu: ' + say.uyusur + ' uyuşuyor, ' +
-        say.uyusmaz + ' uyuşmuyor, ' + say.cozulemedi + ' çözülemedi.</p><button type="button" class="csv-indir">CSV olarak indir</button></div><figure class="isaretli"><figcaption class="kucuk">Metniniz; bulunan atıflar işaretli (✓ uyuşuyor, ✕ uyuşmuyor, ' +
-        '? çözülemedi). İşaretlenmemiş bir atıf görürseniz onu <a href="' + esc(V.onek) + '/ara/">Ara</a> sayfasında tek başına arayabilirsiniz.</figcaption>' +
+        say.uyusmaz + ' uyuşmuyor, ' + (say.tarih ? say.tarih + ' yalnız tarih, ' : '') + say.cozulemedi + ' çözülemedi.</p><button type="button" class="csv-indir">CSV olarak indir</button></div><figure class="isaretli"><figcaption class="kucuk">Metniniz; bulunan atıflar işaretli (✓ uyuşuyor, ✕ uyuşmuyor, ' +
+        '→ yalnız tarih, ? çözülemedi). «Yalnız tarih»: atıfta sayı yok, o gün Resmî Gazete yayımlanmış. İşaretlenmemiş bir atıf görürseniz onu <a href="' + esc(V.onek) + '/ara/">Ara</a> sayfasında tek başına arayabilirsiniz.</figcaption>' +
         '<div class="isaretli-metin">' + R.isaretle(alan.value, ds) + '</div></figure><ol class="denetim-liste">' + ds.map(function (d, n) {
           n++;
           return '<li class="denetim-satir ' + d.sonuc + '" id="atif-' + n + '" tabindex="-1"><p class="hukum"><b>' + ETIKET[d.sonuc] + '</b> <code>' + esc(d.atif) +
