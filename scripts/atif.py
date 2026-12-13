@@ -63,8 +63,8 @@ def harf_katla(c):
     """bul.js harfKatla(): tek karakterin katlanmışı (boş olabilir); ayikla() yerleri korumak için karakter karakter katlar."""
     if c in 'Iİ':
         return 'i'
-    if c in _BOS:   # satır sonu, sekme ve öteki boşluklar iki ' ': binlik ayırıcı yalnızca ' ', U+00A0 ya da U+202F (bul.js harfKatla())
-        return ' ' if c in ' \xa0\u202f' else '  '
+    if c in _BOS:
+        return ' '
     if _KESME.match(c):
         return "'"
     return _IZ.sub('', unicodedata.normalize('NFD', c.lower())).replace('ı', 'i')
@@ -179,8 +179,9 @@ class Cozumleyici:
                           + r') *\)?)? *sayi(?:li)?\b(?: *\(? *(' + _A_MUK + r') *\)?)?'
                           r"(?= *(?:nusha|sayisi|sayid[ae]\b|ile\b|' *d[ae] +yayimlan|[.;!?)\]»\"”]|\Z)| *" + _A_RG + ')')
         # cozumle(): «[<tarih> tarihli ve] 5237 sayılı [Türk Ceza] Kanunu», «2004/7 sayılı Genelge» → 1. grup önceki karakter (tarihin
-        # yılı ya da «RG tarih/sayı» numarası mevzuat numarası sayılmasın diye rakam, harf, «.», «/», «-» olamaz), 2. grup mevzuatın numarası
-        self.r_mevzuat_no = _re(r'(^|[^\w./-])(?:(?:' + tarih + r') *tarih(?:li|i)?\b *,? *(?:ve +)?)?((?:\d{4} */ *)?(?:' + _M_GRUP + r'|\d+)) *sayili +(?:(?!resmi\b|rg\b|gazete)[a-z]+ +){0,6}?'
+        # yılı ya da «RG tarih/sayı» numarası mevzuat numarası sayılmasın diye rakam, harf, «.», «/», «-» ya da binlik işareti U+0001
+        # olamaz: «RG 12.10.2004/25.611 sayılı Kanun»daki 611 mevzuat numarası değildir), 2. grup mevzuatın numarası
+        self.r_mevzuat_no = _re(r'(^|[^\w./\x01-])(?:(?:' + tarih + r') *tarih(?:li|i)?\b *,? *(?:ve +)?)?((?:\d{4} */ *)?(?:' + _M_GRUP + r'|\d+)) *sayili +(?:(?!resmi\b|rg\b|gazete)[a-z]+ +){0,6}?'
                                 r'(?:kanun|khk|cbk|bkk|karar|yonetmeli[gk]|teblig|genelge)[a-z]*\b')
         # cozumle(): etiketi önce gelen mevzuat numarası («Kanun Numarası : 5237», «KHK No: 375», «Karar Sayısı : 2004/7»; bul.js
         # MEVZUAT_ETIKET), kanunun kabul tarihi (KABUL_TARIHI) ve Düstur'un tertip/cilt numaraları (DUSTUR) sorgudan çıkarılır
@@ -336,9 +337,9 @@ class Cozumleyici:
         yazilis, kayma = {}, [0]
 
         def birlestir(g):
-            yazilis[g.start() - kayma[0]] = g[1] + ('.' if g[2] == '\x01' else ' ') + g[3]
+            yazilis[g.start() - kayma[0]] = g[1] + '.' + g[2]
             kayma[0] += 1
-            return g[1] + g[3]
+            return g[1] + g[2]
 
         kalan = _ISARET.sub(' ', _ISARETLI.sub(birlestir, kalan))
         ilk = {}
@@ -692,8 +693,8 @@ class Cozumleyici:
 
 
 # ayikla(): katlı metinde (harf_katla) sayı, mükerrer işareti ve Resmî Gazete ibaresi
-# sayı: önce binlik ayırıcılı biçim («25.611», «25 611»; bul.js A_GRUP, A_SAYI), sonra düz numara; «.rakam» ile süren numara alınmaz
-_A_GRUP = r'\d{1,2}[. ]\d{3}(?!\d|\.\d| \d{3}(?!\d))'
+# sayı: önce binlik ayırıcılı biçim («25.611»; bul.js A_GRUP, A_SAYI), sonra düz numara; «.rakam» ile süren numara alınmaz
+_A_GRUP = r'\d{1,2}\.\d{3}(?!\d|\.\d| \d{3}(?!\d))'
 _A_SAYI = r'\b(?:' + _A_GRUP + r'|\d{1,6}(?!\d|\.\d))'
 _A_YIL = r'(?:\d{4}|\d{2})'   # iki haneli yıl da: «12.10.04 tarihli ve 25611 sayılı Resmî Gazete»
 _A_KAPA = re.compile(r' *\)')
@@ -716,15 +717,17 @@ _MUK_BOLU = _re(r'^\s*(\d{1,5})\s*/\s*(\d)\s*\Z')
 _RAKAM = _re(r'\d+')
 _RAKAM_DISI = _re(r'\D')
 _RAKAMLAR = '0123456789'
-# binlik ayırıcılı numara (bul.js GRUPLU, grupIsaretle()): 1–2 hane, tek «.», boşluk, U+00A0 ya da U+202F, tam üç hane; arkasından
-# rakam, «.rakam» ya da «ayırıcı + üç hane» gelmez (tek grup). Ayırıcı özgün sorguda denetlenir (katlama sekmeyi, satır sonunu, iki
-# boşluğu tek boşluğa indirir) ve katlamadan önce bir işarete çevrilir («.» → U+0001, boşluk → U+0002). İşaret rakam da tarih
-# ayırıcısı da değildir: tarih işaretli sorgudan ayrılır, birleşen numara tarih oluşturamaz; mevzuat numarası işaretli grubu tanır.
-_GRUPLU = re.compile('(\\d{1,2})([. \xa0\u202f])(\\d{3})(?!\\d|\\.\\d|[ \xa0\u202f]\\d{3}(?!\\d))', re.ASCII)
-_M_GRUP = r'\d{1,2}[\x01\x02]\d{3}'
-_ISARETLI = re.compile(r'(\d{1,2})([\x01\x02])(\d{3})', re.ASCII)
-_ISARET = re.compile('[\x01\x02]')
-_MEVZUAT_AYIRICI = re.compile('[ \x01\x02]')
+# binlik ayırıcılı numara (bul.js GRUPLU, grupIsaretle()): 1–2 hane, tek «.», tam üç hane; ayırıcı yalnızca noktadır, boşlukla
+# ayrılmış iki sayı («RG 19.09.1923/25 102. sayfa») birleştirilmez. Arkasından rakam, «.rakam» ya da «boşluk + üç hane» gelmez (tek
+# grup). Geçerli ayırıcı katlamadan önce bir işarete (U+0001) çevrilir. İşaret rakam da tarih ayırıcısı da değildir: tarih işaretli
+# sorgudan ayrılır, birleşen numara tarih oluşturamaz; mevzuat numarası işaretli grubu tanır. Sorguda zaten bulunan U+0001/U+0002
+# önce boşluğa çevrilir: yapıştırılan bir denetim karakteri işaret sanılmaz.
+_GRUPLU = re.compile('(\\d{1,2})\\.(\\d{3})(?!\\d|\\.\\d|[ \xa0\u202f]\\d{3}(?!\\d))', re.ASCII)
+_M_GRUP = r'\d{1,2}\x01\d{3}'
+_ISARETLI = re.compile(r'(\d{1,2})\x01(\d{3})', re.ASCII)
+_ISARET = re.compile('\x01')
+_DENETIM = re.compile('[\x01\x02]')
+_MEVZUAT_AYIRICI = re.compile('[ \x01]')
 
 
 def grup_isaretle(ham):
@@ -733,8 +736,8 @@ def grup_isaretle(ham):
         i, h = g.start(), g.string
         if i and (h[i - 1] in _RAKAMLAR or (h[i - 1] == '.' and i > 1 and h[i - 2] in _RAKAMLAR)):
             return g[0]
-        return g[1] + ('\x01' if g[2] == '.' else '\x02') + g[3]
-    return _GRUPLU.sub(isaretle, str(ham))
+        return g[1] + '\x01' + g[2]
+    return _GRUPLU.sub(isaretle, _DENETIM.sub(' ', str(ham)))
 
 
 # ----------------------------------------------------------------------------- varsayılan veri ve kök adres

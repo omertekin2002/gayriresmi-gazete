@@ -92,9 +92,9 @@
   {"q": "25.611", "kart_sayisi": 1, "ilk_baglanti": "/sayi/25611/", "icerir": ["Sayı 25611 · 12 Ekim 2004 Salı", "25.611 numarası 25611 olarak okundu."], "icermez": ["/sayi/25/"]},
   {"q": "RG 25.611", "kart_sayisi": 1, "ilk_baglanti": "/sayi/25611/", "icerir": ["25.611 numarası 25611 olarak okundu."]},
   {"q": "S. 25.611", "kart_sayisi": 1, "ilk_baglanti": "/sayi/25611/"},
-  {"q": "25 611", "kart_sayisi": 1, "ilk_baglanti": "/sayi/25611/", "icerir": ["25 611 numarası 25611 olarak okundu."], "not": "boşlukla gruplanmış"},
-  {"q": "25 611 sayılı Resmî Gazete", "kart_sayisi": 1, "ilk_baglanti": "/sayi/25611/", "icermez": ["/sayi/25/"], "not": "bölünmez boşlukla gruplanmış"},
-  {"q": "25 611", "kart_sayisi": 1, "ilk_baglanti": "/sayi/25611/", "not": "dar bölünmez boşlukla gruplanmış"},
+  {"q": "25 611", "ilk_baglanti": "/sayi/25/", "icermez": ["/sayi/25611/", "olarak okundu"], "not": "boşluk binlik ayırıcı sayılmaz: iki ayrı sayı (#34 incelemesi)"},
+  {"q": "25\u00a0611 sayılı Resmî Gazete", "ilk_baglanti": "/sayi/25/", "icermez": ["/sayi/25611/", "olarak okundu"], "not": "bölünmez boşluk da ayırıcı sayılmaz"},
+  {"q": "25\u202f611", "ilk_baglanti": "/sayi/25/", "icermez": ["/sayi/25611/", "olarak okundu"], "not": "dar bölünmez boşluk da ayırıcı sayılmaz"},
   {"q": "25.611 M1", "kart_sayisi": 1, "ilk_baglanti": "/sayi/25611/", "icerir": ["Bu numaranın mükerreri yok.", "25.611 numarası 25611 olarak okundu."], "icermez": ["/sayi/25/"]},
   {"q": "30.473 M2", "kart_sayisi": 1, "ilk_baglanti": "/sayi/30473/#m2", "icerir": ["30.473 numarası 30473 olarak okundu."]},
   {"q": "5.237 sayılı Kanun", "kart_sayisi": 1, "ilk_baglanti": "https://www.mevzuat.gov.tr/", "icerir": ["5237 bir kanun ya da karar numarası gibi görünüyor"], "icermez": ["/sayi/5/", "/sayi/5237/", "olarak okundu"]},
@@ -114,5 +114,9 @@
   {"q": "5.237 sayılı Kanun; RG 5237", "kart_sayisi": 2, "ilk_baglanti": "/sayi/5237/", "icermez": ["olarak okundu"], "not": "kanun numarasının yazımı gazete sayısının notuna geçmez"},
   {"q": "RG 19.09.1923/25\t611", "kart_sayisi": 1, "sinif": "uyusur", "ilk_baglanti": "/sayi/25/", "icermez": ["/sayi/25611/", "numarası"], "not": "sekme binlik ayırıcı değildir"},
   {"q": "RG 19.09.1923/25 5237 sayılı Kanun 611. madde", "sinif": "uyusur", "ilk_baglanti": "/sayi/25/", "icermez": ["/sayi/25611/", "olarak okundu"], "not": "kaldırılan kanun ibaresinin iki yanındaki sayılar birleşmez"},
-  {"q": "RG 12.10.2004/25611; 25.611", "sinif": "uyusur", "ilk_baglanti": "/sayi/25611/", "icermez": ["olarak okundu"], "not": "not yalnızca seçilen numara gruplu yazılmışsa"}
+  {"q": "RG 12.10.2004/25611; 25.611", "sinif": "uyusur", "ilk_baglanti": "/sayi/25611/", "icermez": ["olarak okundu"], "not": "not yalnızca seçilen numara gruplu yazılmışsa"},
+  {"q": "RG 19.09.1923/25 102. sayfa", "kart_sayisi": 1, "sinif": "uyusur", "ilk_baglanti": "/sayi/25/", "icermez": ["/sayi/25102/", "olarak okundu"], "not": "boşluktan sonraki sayfa numarası birleşmez"},
+  {"q": "RG 12.10.2004/25.611 sayılı Kanun", "sinif": "uyusur", "ilk_baglanti": "/sayi/25611/", "icerir": ["25.611 numarası 25611 olarak okundu."], "icermez": ["/sayi/25/"], "not": "binlik grubunun ikinci yarısı kanun numarası sayılmaz"},
+  {"q": "RG 01/05/ 27 588 sayılı Kanun", "ilk_baglanti": "/sayi/588/#m1", "icermez": ["/sayi/1/", "27588"], "not": "boşluklu tarihin yılı arkasındaki numarayla birleşmez"},
+  {"q": "RG 12.10.2004/25\u0001611", "sinif": "uyusmaz", "ilk_baglanti": "/sayi/25/", "icerir": ["25 sayılı Resmî Gazete → 19 Eylül 1923"], "icermez": ["numarası 25611", "olarak okundu"], "not": "yapıştırılan denetim karakteri binlik ayırıcı değildir"}
 ]

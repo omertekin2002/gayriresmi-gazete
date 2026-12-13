@@ -106,8 +106,8 @@
     if (/\b(kanun|kanunu|karari|kararname|khk|cbk|yonetmelik|teblig|genelge)\b/.test(q)) s.mevzuat = true;
     if (/^(son|en son|sonuncu|son sayi|bugun|bugunku|guncel)$/.test(q)) { s.son = true; return s; }
     // mevzuat numarası binlik ayırıcıyla da yazılabilir («5.237 sayılı Kanun» → 5237)
-    q = q.replace(MEVZUAT_NO, function (x, p, n) { if (s.mevzuatNo == null) { s.mevzuat = true; s.mevzuatNo = n.replace(/[ \u0001\u0002]/g, ''); } return p + ' '; })
-      .replace(MEVZUAT_ETIKET, function (x, n) { if (s.mevzuatNo == null) { s.mevzuat = true; s.mevzuatNo = n.replace(/[ \u0001\u0002]/g, ''); } return ' '; })
+    q = q.replace(MEVZUAT_NO, function (x, p, n) { if (s.mevzuatNo == null) { s.mevzuat = true; s.mevzuatNo = n.replace(/[ \u0001]/g, ''); } return p + ' '; })
+      .replace(MEVZUAT_ETIKET, function (x, n) { if (s.mevzuatNo == null) { s.mevzuat = true; s.mevzuatNo = n.replace(/[ \u0001]/g, ''); } return ' '; })
       .replace(KABUL_TARIHI, function () { s.mevzuat = true; return ' '; }).replace(DUSTUR, function () { s.mevzuat = true; return ' '; }).replace(/ +/g, ' ').trim();
     if (!q) return s;
     var m, t = null, alt = null, kalan = q, kisa = null;
@@ -125,9 +125,9 @@
     // işaretli binlik grupları tarih ayrıldıktan sonra, kalan kısımda birleştirilir; ilk: her numaranın kalan kısımdaki ilk yazılışı
     // (gruplu yazıldıysa «25.611», düz yazıldıysa ''): not, seçilen numaranın kendi yazılışına bağlıdır
     var yazilis = {}, kayma = 0, ilk = {}, r = /\d+/g, sx;
-    kalan = kalan.replace(/(\d{1,2})([\u0001\u0002])(\d{3})/g, function (x, a, ay, b, i) {
-      yazilis[i - kayma++] = a + (ay === '\u0001' ? '.' : ' ') + b; return a + b;
-    }).replace(/[\u0001\u0002]/g, ' ');
+    kalan = kalan.replace(/(\d{1,2})\u0001(\d{3})/g, function (x, a, b, i) {
+      yazilis[i - kayma++] = a + '.' + b; return a + b;
+    }).replace(/\u0001/g, ' ');
     while ((sx = r.exec(kalan))) if (ilk[+sx[0]] == null) ilk[+sx[0]] = yazilis[sx.index] || '';
     if (t) {
       if (kisa != null) {
@@ -313,38 +313,38 @@
 
   // ------------------------------------------------------------ metindeki atıflar (/denetle/; scripts/atif.py ayikla() ile aynı)
   // Katlama karakter karakter yapılır ve her katlı karakterin özgün metindeki yeri tutulur: bas/son özgün metne göredir.
-  // Boşluklar ' ' olur ama sayıları korunur; satır sonu, sekme ve öteki boşluklar iki ' ' olur: binlik ayırıcı yalnızca tek bir boşluk,
-  // bölünmez boşluk (U+00A0) ya da dar bölünmez boşluktur (U+202F), «25\n611» ya da tablo hücreleri birleşmez. Kesme işaretleri "'"
-  // olur; ekler silinmez (desenler ekleri kendisi geçer).
+  // Boşluklar tek ' ' olur ama sayıları korunur; kesme işaretleri "'" olur; ekler silinmez (desenler ekleri kendisi geçer).
   function harfKatla(c) {
     if (c === 'I' || c === 'İ') return 'i';
-    if (/\s/.test(c)) return c === ' ' || c === '\u00a0' || c === '\u202f' ? ' ' : '  ';
+    if (/\s/.test(c)) return ' ';
     if (/[’‘ʼ`´]/.test(c)) return "'";
     return c.toLocaleLowerCase('tr').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ı/g, 'i');
   }
   // Atıf yalnızca bir Resmî Gazete ibaresine bağlı tarih + sayıdır; «… tarihli ve 5237 sayılı Kanun» gibi atıflar alınmaz.
-  // Binlik ayırıcılı numara («25.611», «25 611»; boşluk NBSP ya da dar boşluk da olabilir, katlama onları ' ' yapar): 1–2 hane, tek
-  // bir «.» ya da boşluk, tam üç hane. Arkasından rakam, «.rakam» ya da « üç hane» gelmez: tek grup (numaralar en çok beş hanedir;
-  // «25.611.000» birleştirilmez). Önünde rakam ya da «rakam.» olan grup birleştirilmez («1.12.345», «123.456»).
-  var A_GRUP = '\\d{1,2}[. ]\\d{3}(?!\\d|\\.\\d| \\d{3}(?!\\d))';
-  // cozumle(): ayırıcı özgün sorguda denetlenir (katlama sekmeyi, satır sonunu ve iki boşluğu tek boşluğa indirir): geçerli ayırıcı
-  // katlamadan önce bir işarete çevrilir («.» → U+0001, boşluk → U+0002). İşaret rakam da tarih ayırıcısı da değildir: tarih
-  // işaretli sorgudan ayrılır, birleşen numara tarih oluşturamaz; mevzuat numarası işaretli grubu tanır (M_GRUP).
-  var GRUPLU = /(\d{1,2})([. \u00a0\u202f])(\d{3})(?!\d|\.\d|[ \u00a0\u202f]\d{3}(?!\d))/g;
-  var M_GRUP = '\\d{1,2}[\\u0001\\u0002]\\d{3}';
+  // Binlik ayırıcılı numara («25.611»): 1–2 hane, tek bir «.», tam üç hane. Ayırıcı yalnızca noktadır: boşlukla ayrılmış iki sayı
+  // («RG 19.09.1923/25 102. sayfa», «25 611») birleştirilmez. Arkasından rakam, «.rakam» ya da « üç hane» gelmez: tek grup (numaralar
+  // en çok beş hanedir; «25.611.000», «25.611 000» birleştirilmez). Önünde rakam ya da «rakam.» olan grup birleştirilmez («1.12.345»,
+  // «123.456»).
+  var A_GRUP = '\\d{1,2}\\.\\d{3}(?!\\d|\\.\\d| \\d{3}(?!\\d))';
+  // cozumle(): geçerli ayırıcı katlamadan önce bir işarete (U+0001) çevrilir. İşaret rakam da tarih ayırıcısı da değildir: tarih
+  // işaretli sorgudan ayrılır, birleşen numara tarih oluşturamaz; mevzuat numarası işaretli grubu tanır (M_GRUP). Sorguda zaten
+  // bulunan U+0001/U+0002 önce boşluğa çevrilir: yapıştırılan bir denetim karakteri işaret sanılmaz.
+  var GRUPLU = /(\d{1,2})\.(\d{3})(?!\d|\.\d|[ \u00a0\u202f]\d{3}(?!\d))/g;
+  var M_GRUP = '\\d{1,2}\\u0001\\d{3}';
   function grupIsaretle(ham) {
-    return String(ham).replace(GRUPLU, function (x, a, ay, b, i, h) {
+    return String(ham).replace(/[\u0001\u0002]/g, ' ').replace(GRUPLU, function (x, a, b, i, h) {
       if (i && (/\d/.test(h.charAt(i - 1)) || (h.charAt(i - 1) === '.' && /\d/.test(h.charAt(i - 2))))) return x;   // daha uzun bir sayının ya da tarihin parçası
-      return a + (ay === '.' ? '\u0001' : '\u0002') + b;
+      return a + '\u0001' + b;
     });
   }
   var A_YIL = '(?:\\d{4}|\\d{2})';   // iki haneli yıl da: «12.10.04 tarihli ve 25611 sayılı Resmî Gazete»
   var A_TARIH = '\\b(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2} *\\. *\\d{1,2} *\\. *' + A_YIL + '|\\d{1,2} */ *\\d{1,2} */ *' + A_YIL + '|\\d{1,2} *- *\\d{1,2} *- *' + A_YIL + '|' +
     '\\d{1,2} *(?:\\. *)?(?:' + AY_RE + ')[a-z]* *,? *\\d{4})(?!\\d)';
-  // sayı: önce binlik ayırıcılı biçim («25.611», «25 611»), sonra düz numara; «.rakam» ile süren numara alınmaz («25.611.000»)
+  // sayı: önce binlik ayırıcılı biçim («25.611»), sonra düz numara; «.rakam» ile süren numara alınmaz («25.611.000»)
   var A_SAYI = '\\b(?:' + A_GRUP + '|\\d{1,6}(?!\\d|\\.\\d))';
   // cozumle(): «[tarih tarihli ve] 5237 sayılı [Türk Ceza] Kanunu», «2004/7 sayılı Genelge»; sorgudan çıkarılır
-  var MEVZUAT_NO = new RegExp('(^|[^\\w.\\/-])(?:(?:' + A_TARIH + ') *tarih(?:li|i)?\\b *,? *(?:ve +)?)?((?:\\d{4} *\\/ *)?(?:' + M_GRUP + '|\\d+)) *sayili +(?:(?!resmi\\b|rg\\b|gazete)[a-z]+ +){0,6}?' +
+  // önceki karakter işaret (U+0001) de olamaz: «RG 12.10.2004/25.611 sayılı Kanun»daki 611 mevzuat numarası değildir
+  var MEVZUAT_NO = new RegExp('(^|[^\\w.\\/\\u0001-])(?:(?:' + A_TARIH + ') *tarih(?:li|i)?\\b *,? *(?:ve +)?)?((?:\\d{4} *\\/ *)?(?:' + M_GRUP + '|\\d+)) *sayili +(?:(?!resmi\\b|rg\\b|gazete)[a-z]+ +){0,6}?' +
     '(?:kanun|khk|cbk|bkk|karar|yonetmeli[gk]|teblig|genelge)[a-z]*\\b', 'g');
   // cozumle(): mevzuat.gov.tr künyesindeki gibi etiketi önce gelen numara: «Kanun Numarası : 5237», «KHK No: 375», «Cumhurbaşkanlığı
   // Kararnamesi Numarası: 1», «Karar Sayısı : 2004/7» → mevzuatın numarası. Etiket bir kanun ya da karar adı olmalı: «Resmî Gazete
