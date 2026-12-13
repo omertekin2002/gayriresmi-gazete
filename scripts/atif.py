@@ -201,18 +201,25 @@ class Cozumleyici:
                               + r'(?: *\( *(' + _A_MUK + r') *\)| *[-–—] *(' + _A_MUK + r'))?')
         # yalnız tarih (bul.js A_TSON, A_TDUZ, A_TONCE; issue #39): sayısız atıf, tarih ibareye bitişik olmalı. «12.10.2004 tarihli
         # Resmî Gazete'de», «12.10.2004 tarihinde Resmî Gazete'de» (→ tarih, gün adı) ve «Resmî Gazete'nin 12.10.2004 tarihli sayısında»,
-        # «RG 12.10.2004», «Resmî Gazete'de 12.10.2004 tarihinde yayımlanan» (→ tarih, gün adı). Ardından mükerrer gelirse alınmaz; bir
-        # numara gelirse (ibare sonda: «Sayı: N» ya da «N sayılı») alınmaz. İbareden sonraki tarihten sonra «tarihli …» gelirse (sayı,
-        # nüsha ya da «yayımlan» olmadan) tarih başka bir mevzuatındır. «N sayılı ve <tarih>» tarihi numaranındır (_A_TVE); numaralı bir
-        # atfa değen eşleşme alınmaz (sorgulu()).
-        def tson(no):
-            return r"(?![a-z'])(?! *\(? *" + _A_MUK + r'| *[-–—] *' + _A_MUK + r'| *[.,/;:-]? *(?:' + no + '))'
-        # düzyazıda (tarihten sonra «tarihli», «sayısında», «yayımlanan» …) yalnızca etiketli ya da «sayılı» numara; künyede her numara
-        dar = tson(r'(?:sayisi|sayi|no|s) *\.? *:? *\d|(?:ve +)?\d+ *(?:sayi|nolu|numara)')
-        genis = tson(r'(?:(?:sayisi|sayi|no|s) *\.? *:? *)?(?:ve +)?\d')
-        self.r_tduz = _re('(' + tarih + ')(?:' + _A_HG + r')? *(?:tarih(?:li|i|inde)?|gun(?:lu|unde)?)\b(?: *,)? *' + _A_RG + dar)
+        # «RG 12.10.2004», «Resmî Gazete'de 12.10.2004 tarihinde yayımlanan» (→ tarih, gün adı). Ardından mükerrer («Mükerrer», «M1»)
+        # ya da bir numara gelirse alınmaz: künyede her numara, düzyazıda etiketli, ayraçlı ya da «sayılı» numara («Sayı: N», «(N)»,
+        # «N sayılı», «N. sayısı»). İbareden sonraki tarihten sonra «tarihli …» gelirse (sayı, nüsha ya da «yayımlan» olmadan) tarih
+        # başka bir mevzuatındır; ibare önce gelen eşleşme ibareyi önce alır. «N sayılı ve <tarih>» tarihi numaranındır
+        # (_A_TVE); numaralı bir atfa değen eşleşme alınmaz (sorgulu()). Her « *» zorunlu bir karakterle biter (geri izleme; #35).
+        t_muk = r"\d(?: *\.)?(?: *'?(?:inci|nci|uncu|ncu|nc|unci)\b)? *(?:mukerrer|muk\b)|mukerrer|muk\b|m *[1-9]\b"
+        t_etiket = r'(?:sayisi|sayi|no|nr|s)(?: *\.)?(?: *:)? *'
+
+        def tson(no, ek=''):
+            return r"(?![a-z'])(?!(?: *[(\[.,/;:|#–—-])? *(?:" + t_muk + '|' + no + ')' + ek + ')'
+        # düzyazıda (tarihten sonra «tarihli», «sayısında», «yayımlanan» …) yalnızca etiketli, ayraçlı ya da «sayılı» numara; künyede her numara
+        dar = tson(t_etiket + r"\d|(?:ve +)?\d+(?: *\.|'[a-z]+)? *(?:sayi|nolu|numara)", r'| *[(\[] *\d')
+        genis = tson('(?:' + t_etiket + r')?(?:ve +)?\d')
+        # «… sayısında», «… tarihinde yayımlanan» sözünün hemen ardından gelen «5237 sayılı Kanun» yayımlanan mevzuatındır; etiketli numara ya
+        # da bir ayırıcıdan sonra gelen «N sayılı» («… yayımlandı; 5237 sayılı») alınmaz
+        yazi = tson(t_etiket + r'\d', r'| *[(\[.,/;:|#–—-] *(?:ve +)?\d+(?: *\.|' + "'" + r'[a-z]+)? *(?:sayi|nolu|numara)')
+        self.r_tduz = _re('(' + tarih + ')(?:' + _A_HG + r')? *(?:tarih(?:li|i|inde)?|gun(?:u|lu|unde)?)\b(?: *,)? *' + _A_RG + dar)
         self.r_tonce = _re(_A_RG_N + r' *[:,]? *(?:\( *)?(?:(?:tarihi?|\bt *[.:]) *:? *)?(' + tarih + ')(?:' + _A_HG + ')?'
-                           r'(?: *(?:tarih(?:li|i|inde)?|gun(?:lu|unde)?)\b *(?:sayi|nusha|yayimlan)[a-z]*\b(?! *:? *\d)' + dar
+                           r'(?: *(?:tarih(?:li|i|inde)?|gun(?:u|lu|unde)?)\b *(?:sayi|nusha|yayimlan)[a-z]*\b(?! *:? *\d+\b(?! *(?:sayili|numarali|nolu)))' + yazi
                            + '|(?!(?:' + _A_HG_K + r')? *(?:tarih|gun)[a-z]*\b)' + genis + ')')
         # cozumle(): «[<tarih> tarihli ve] 5237 sayılı [Türk Ceza] Kanunu», «2004/7 sayılı Genelge» → 1. grup önceki karakter (tarihin
         # yılı ya da «RG tarih/sayı» numarası mevzuat numarası sayılmasın diye rakam, harf, «.», «/», «-» ya da binlik işareti U+0001
@@ -809,13 +816,12 @@ class Cozumleyici:
                             'sorgu': f'{on}{m[gs] if "." in m[gs] else no}' + (f' {muk}' if muk else '')
                             # gün adı yalnızca sorguya girer: kart, tarihe uymayan gün adını not eder (eslesme_karti())
                             + (f' {m[gg]}' if gg and m[gg] else '')})
-        # yalnız tarih (issue #39): numaralı bir atfa değen eşleşme alınmaz (atfı bölmez, gölgelemez); iki haneli yıl tek okumalıysa dört
-        # haneli yazılır
-        tam = list(bul)
-        for desen in (self.r_tduz, self.r_tonce):
+        # yalnız tarih (issue #39): numaralı bir atfa ya da önce bulunan bir yalnız tarih atfına değen eşleşme alınmaz (atfı bölmez,
+        # gölgelemez); ibare önce gelen desen önce aranır. İki haneli yıl tek okumalıysa dört haneli yazılır
+        for desen in (self.r_tonce, self.r_tduz):
             for m in desen.finditer(f):
                 i0, uc = m.start(), bitis(m)
-                if any(b['i'] < uc and i0 < b['j'] for b in tam) or _A_TVE.search(f[max(0, i0 - 30):i0]):
+                if any(b['i'] < uc and i0 < b['j'] for b in bul) or _A_TVE.search(f[max(0, i0 - 30):i0]):
                     continue
                 y, ay, gun = self.tarih_parcalari(m[1])
                 if len(y) == 2:
@@ -1043,8 +1049,8 @@ def metin_denetimi(R, yol, json_mu, kok, csv_mu=False):
         alinti = _BOSLUK.sub(' ', d['metin']).strip(_BOS)
         print(('\n' if i else '') + f"» «{alinti}» → {d['atif']} · {SONUC_ADI[d['sonuc']]}")
         print(satir(d['kart'], kok))
-        if d['sonuc'] == 'tarih' and not d['kopya']:
-            print(f"    {d['kart']['satirlar'][1]}")   # yalnız tarih, o gün birden çok yayın: kartın yayın sayısı (mükerrerler)
+        if d['sonuc'] == 'tarih' and not d['kopya'] and 'mükerrer' in d['kart']['satirlar'][1].lower():
+            print(f"    {d['kart']['satirlar'][1]}")   # yalnız tarih, o gün mükerrer de var: kartın yayın sayısı
         if d['kopya']:
             print(f"    Atıf: {d['kopya']}")
     say = {k: sum(1 for d in ds if d['sonuc'] == k) for k in SONUC_ADI}

@@ -533,12 +533,16 @@ class Beklentiler(Ortak):
         # #35 incelemesi: gün adı ve sayı önce desenleri uzun boşluk dizilerinde geri izlemeyle yavaşlamaz (« *,? *» yerine «(?: *,)? *»)
         import time
         b = ' ' * 1200
-        for metin in ('RG' + b + '12.10.2004' + b + 'x', '25611 sayılı' + b + 've' + b + '12.10.2004' + b + 'x',
-                      '12.10.2004' + b + 'Salı' + b + 'x', 'RG 25611,' + b + '12.10.2004' + b + 'Salı' + b + 'tarihli'):
+        # «RG <boşluk> 12.10.2004» sayısız bir atıftır (yalnız tarih, #39); yalnız tarih desenlerinin ardından gelen numara ve mükerrer
+        # denetimleri de (#39 incelemesi) uzun boşluklarda yavaşlamaz
+        for metin, bek in (('RG' + b + '12.10.2004' + b + 'x', ['12.10.2004']), ('25611 sayılı' + b + 've' + b + '12.10.2004' + b + 'x', []),
+                           ('12.10.2004' + b + 'Salı' + b + 'x', []), ('RG 25611,' + b + '12.10.2004' + b + 'Salı' + b + 'tarihli', []),
+                           ('RG 12.10.2004' + b + '-' + b + '1' + b + 'x', ['12.10.2004/1']),
+                           ('12.10.2004 tarihli Resmî Gazete' + b + '(' + b + '1' + b + 'x', []),
+                           ('12.10.2004 tarihli Resmî Gazete' + b + '1' + b + '.' + b + 'x', ['12.10.2004'])):
             with self.subTest(metin=metin[:20]):
                 t = time.monotonic()
-                # «RG <boşluk> 12.10.2004» sayısız bir atıftır (yalnız tarih, #39); ötekilerde atıf yok
-                self.assertEqual([a['atif'] for a in self.R.ayikla(metin)], ['12.10.2004'] if metin.startswith('RG' + b) else [])
+                self.assertEqual([a['atif'] for a in self.R.ayikla(metin)], bek)
                 self.assertLess(time.monotonic() - t, 2.0)
 
     def test_ayikla(self):

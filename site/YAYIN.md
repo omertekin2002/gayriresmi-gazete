@@ -146,13 +146,18 @@ numaranın gerçek tarihini ve atıftaki yılı verir, yılın bir sayı numaras
 Sonuç hiçbir zaman yıl numaralı sayı değildir. Künyede numaradan sonra «sayılı», «numara», «kanun», «madde» gelirse numara
 bir mevzuatındır: «2004/7831 sayılı Bakanlar Kurulu Kararı» (ibareli de ibaresiz de) alınmaz.
 Yalnız tarihle yapılan atıflar (issue #39: «12.10.2004 tarihli Resmî Gazete'de», «6 Nisan 2011 tarihinde Resmi Gazete'de»,
-«Resmî Gazete'nin 12.10.2004 tarihli sayısında», «RG 12.10.2004», «Resmî Gazete'de 12.10.2004 tarihinde yayımlanan») tarih
+«12.10.2004 günü Resmî Gazete'de», «Resmî Gazete'nin 12.10.2004 tarihli sayısında», «RG 12.10.2004», «Resmî Gazete'de 12.10.2004
+tarihinde yayımlanan») tarih
 ibareye bitişikse bulunur ve tarih olarak yazılır (`12.10.2004`; arama kutusunun okuduğu bütün tarih yazımları: ay adı, Rumi
 yıl, iki haneli yıl). Numaralı atıf önce gelir: ona değen bir yalnız tarih eşleşmesi alınmaz, atıf bölünmez. Tarih bir
 mevzuatınsa alınmaz: ibaresiz tarih («26.09.2004 tarihli ve 5237 sayılı Türk Ceza Kanunu», «Kabul Tarihi: 26.09.2004»),
 ibareden sonra «tarihli ve 5237 sayılı Kanun» gelen tarih, «2004/7831 sayılı ve 12.10.2004 tarihli …» gibi bir numaraya «ve» ile
-bağlanan tarih. Ardından mükerrer ya da bir numara gelen tarih de alınmaz (künyede her numara, düzyazıda «Sayı: N» ya da «N
-sayılı»): o atıf bir numaralı biçimin işidir. Sonucu kendine özgüdür, çünkü tarihle karşılaştırılacak bir numara yoktur: o gün
+bağlanan tarih. Ardından mükerrer («Mükerrer», «M1») ya da bir numara gelen tarih de alınmaz; künyede her numara («RG
+12.10.2004 (25999)», «… — 25999»), düzyazıda etiketli, ayraçlı ya da «sayılı» numara («Sayı: N», «(N)», «N sayılı», «N. sayısı»).
+Numarası denetlenmeyen bir atfa «yalnız tarih» denmez; o atıf ya bir numaralı biçimin işidir ya da işaretlenmeden kalır.
+«… sayısında», «… tarihinde yayımlanan» sözünün hemen ardından gelen «5237 sayılı Kanun» ise yayımlanan mevzuatındır, atfı
+engellemez. Aynı ibareye iki tarih bağlanırsa ibare önce gelen eşleşme kazanır: «26.09.2004 tarihli, Resmî Gazete'de 12.10.2004
+tarihinde yayımlanan» → 12.10.2004. Sonucu kendine özgüdür, çünkü tarihle karşılaştırılacak bir numara yoktur: o gün
 yayın varsa «yalnız tarih» (→; nötr, ✓ değil), yayım yoksa «uyuşmuyor», tarih listenin sonundan sonra ya da 7 Şubat 1921'den
 önceyse «çözülemedi», tarih geçersizse («31.02.2004») «uyuşmuyor». Kart arama kutusunun tarih kartıdır (o günün sayısı ve
 mükerrerleri, yayım yoksa komşu sayılar). Atıf önerisi yalnızca o gün tek bir yayın varsa verilir (`12.10.2004 tarihli ve 25611

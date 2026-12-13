@@ -451,17 +451,26 @@
     '(?: *\\( *(' + A_MUK + ') *\\)| *[-–—] *(' + A_MUK + '))?', 'g');
   // yalnız tarih (#39; atif.py r_tduz, r_tonce): sayısız atıf, tarih ibareye bitişik olmalı. «12.10.2004 tarihli Resmî Gazete'de»,
   // «12.10.2004 tarihinde Resmî Gazete'de» (→ tarih, gün adı) ve «Resmî Gazete'nin 12.10.2004 tarihli sayısında», «RG 12.10.2004»,
-  // «Resmî Gazete'de 12.10.2004 tarihinde yayımlanan» (→ tarih, gün adı). Ardından mükerrer gelirse alınmaz; bir numara gelirse (ibare
-  // sonda: «Sayı: N» ya da «N sayılı») alınmaz: «RG 12.10.2004 - 100.000 TL», «(RG: 12.10.2004, 5237 sayılı Kanun)». İbareden sonraki
-  // tarihten sonra «tarihli …» gelirse (sayı, nüsha ya da «yayımlan» olmadan) tarih başka bir mevzuatındır: «Resmî Gazete'de 26/9/2004
-  // tarihli ve 5237 sayılı Kanun» alınmaz. «N sayılı ve <tarih>» tarihi numaranındır (A_TVE); numaralı atfa değen eşleşme alınmaz (sorgulu()).
-  function tSon(no) { return "(?![a-z'])(?! *\\(? *" + A_MUK + '| *[-–—] *' + A_MUK + '| *[.,\\/;:-]? *(?:' + no + '))'; }
+  // «Resmî Gazete'de 12.10.2004 tarihinde yayımlanan» (→ tarih, gün adı). Ardından mükerrer («Mükerrer», «M1») ya da bir numara gelirse
+  // alınmaz: künyede her numara («RG 12.10.2004 - 100.000 TL», «RG 12.10.2004 (25999)», «(RG: 12.10.2004, 5237 sayılı Kanun)»),
+  // düzyazıda etiketli, ayraçlı ya da «sayılı» numara («Sayı: N», «(N)», «N sayılı», «N. sayısı»). İbareden sonraki tarihten sonra
+  // «tarihli …» gelirse (sayı, nüsha ya da «yayımlan» olmadan) tarih başka bir mevzuatındır: «Resmî Gazete'de 26/9/2004 tarihli ve 5237
+  // sayılı Kanun» alınmaz; ibare önce gelen eşleşme ibareyi önce alır («26.09.2004 tarihli, Resmî Gazete'de 12.10.2004 tarihinde
+  // yayımlanan»: 12.10.2004). «N sayılı ve <tarih>» tarihi numaranındır (A_TVE); numaralı atfa değen eşleşme alınmaz (sorgulu()).
+  // Uzun boşluk dizilerinde geri izleme büyümesin diye her « *» zorunlu bir karakterle biter (#35).
+  var T_MUK = "\\d(?: *\\.)?(?: *'?(?:inci|nci|uncu|ncu|nc|unci)\\b)? *(?:mukerrer|muk\\b)|mukerrer|muk\\b|m *[1-9]\\b";
+  var T_ETIKET = '(?:sayisi|sayi|no|nr|s)(?: *\\.)?(?: *:)? *';
+  function tSon(no, ek) { return "(?![a-z'])(?!(?: *[(\\[.,\\/;:|#–—-])? *(?:" + T_MUK + '|' + no + ')' + (ek || '') + ')'; }
   var A_TVE = /sayili *(?:, *)?(?:ve +)?$/;
-  // düzyazıda (tarihten sonra «tarihli», «sayısında», «yayımlanan» …) yalnızca etiketli ya da «sayılı» numara; künyede her numara
-  var T_DAR = tSon('(?:sayisi|sayi|no|s) *\\.? *:? *\\d|(?:ve +)?\\d+ *(?:sayi|nolu|numara)'), T_GENIS = tSon('(?:(?:sayisi|sayi|no|s) *\\.? *:? *)?(?:ve +)?\\d');
-  var A_TDUZ = new RegExp('(' + A_TARIH + ')(?:' + A_HG + ')? *(?:tarih(?:li|i|inde)?|gun(?:lu|unde)?)\\b(?: *,)? *' + A_RG + T_DAR, 'g');
+  // düzyazıda (tarihten sonra «tarihli», «sayısında», «yayımlanan» …) yalnızca etiketli, ayraçlı ya da «sayılı» numara; künyede her numara
+  var T_DAR = tSon(T_ETIKET + "\\d|(?:ve +)?\\d+(?: *\\.|'[a-z]+)? *(?:sayi|nolu|numara)", '| *[(\\[] *\\d'), T_GENIS = tSon('(?:' + T_ETIKET + ')?(?:ve +)?\\d');
+  // «… sayısında», «… tarihinde yayımlanan» sözünün hemen ardından gelen «5237 sayılı Kanun» yayımlanan mevzuatındır; etiketli numara ya da
+  // bir ayırıcıdan sonra gelen «N sayılı» («… yayımlandı; 5237 sayılı») alınmaz
+  var T_NO_SAYILI = "(?:ve +)?\\d+(?: *\\.|'[a-z]+)? *(?:sayi|nolu|numara)";
+  var T_YAZI = tSon(T_ETIKET + '\\d', '| *[(\\[.,\\/;:|#–—-] *' + T_NO_SAYILI);
+  var A_TDUZ = new RegExp('(' + A_TARIH + ')(?:' + A_HG + ')? *(?:tarih(?:li|i|inde)?|gun(?:u|lu|unde)?)\\b(?: *,)? *' + A_RG + T_DAR, 'g');
   var A_TONCE = new RegExp(A_RG_N + ' *[:,]? *(?:\\( *)?(?:(?:tarihi?|\\bt *[.:]) *:? *)?(' + A_TARIH + ')(?:' + A_HG + ')?' +
-    '(?: *(?:tarih(?:li|i|inde)?|gun(?:lu|unde)?)\\b *(?:sayi|nusha|yayimlan)[a-z]*\\b(?! *:? *\\d)' + T_DAR +
+    '(?: *(?:tarih(?:li|i|inde)?|gun(?:u|lu|unde)?)\\b *(?:sayi|nusha|yayimlan)[a-z]*\\b(?! *:? *\\d+\\b(?! *(?:sayili|numarali|nolu)))' + T_YAZI +
     '|(?!(?:' + A_HG_K + ')? *(?:tarih|gun)[a-z]*\\b)' + T_GENIS + ')', 'g');
   var A_KAPA = / *\)/y;
   function tarihParcalari(t) {
@@ -513,13 +522,13 @@
           sorgu: on + (m[d[2]].indexOf('.') >= 0 ? m[d[2]] : no) + (muk ? ' ' + muk : '') + hg });
       }
     });
-    // yalnız tarih (#39): numaralı bir atfa değen eşleşme alınmaz (atfı bölmez, gölgelemez). İki haneli yıl tek okumalıysa dört haneli yazılır.
-    var tam = bul.slice();
-    [A_TDUZ, A_TONCE].forEach(function (r) {
+    // yalnız tarih (#39): numaralı bir atfa ya da önce bulunan bir yalnız tarih atfına değen eşleşme alınmaz (atfı bölmez, gölgelemez);
+    // ibare önce gelen desen önce aranır. İki haneli yıl tek okumalıysa dört haneli yazılır.
+    [A_TONCE, A_TDUZ].forEach(function (r) {
       r.lastIndex = 0;
       while ((m = r.exec(f))) {
         var i0 = m.index, uc = bitis(m), t = tarihParcalari(m[1]), yil = t[0], c, on;
-        if (tam.some(function (b) { return b.i < uc && i0 < b.j; }) || A_TVE.test(f.slice(Math.max(0, i0 - 30), i0))) continue;
+        if (bul.some(function (b) { return b.i < uc && i0 < b.j; }) || A_TVE.test(f.slice(Math.max(0, i0 - 30), i0))) continue;
         if (yil.length === 2 && (c = cozumle(iki(t[2]) + '.' + iki(t[1]) + '.' + yil)).tarih && !c.adaylar) yil = c.tarih.slice(0, 4);
         on = iki(t[2]) + '.' + iki(t[1]) + '.' + yil;
         bul.push({ i: i0, j: uc, atif: on, sorgu: on + (m[2] ? ' ' + m[2] : ''), yalniz: true });
