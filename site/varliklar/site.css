@@ -147,7 +147,7 @@ ol.denetim-liste { margin: 0; padding-left: 1.6em; display: flex; flex-direction
 .denetim-satir { scroll-margin-top: 80px; border-radius: 6px; }
 .denetim-satir:target { background: var(--hl); box-shadow: 0 0 0 6px var(--hl); }
 .denetim-satir .geri { font-size: 14px; white-space: nowrap; }
-/* /denetle/: işaretli metin. Sonuç renkle birlikte çizgi biçimi (düz / dalgalı / noktalı) ve simgeyle (✓ ✕ ?) de ayrılır. */
+/* /denetle/: işaretli metin. Sonuç renkle birlikte çizgi biçimi (düz / dalgalı / kesik / noktalı) ve simgeyle (✓ ✕ → ?) de ayrılır. */
 .isaretli { margin: 0; display: flex; flex-direction: column; gap: 6px; }
 .isaretli-metin { background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; white-space: pre-wrap;
   overflow-wrap: anywhere; max-height: 28em; overflow-y: auto; font-size: 15px; line-height: 1.7; }
@@ -155,9 +155,11 @@ ol.denetim-liste { margin: 0; padding-left: 1.6em; display: flex; flex-direction
   scroll-margin-top: 80px; border-radius: 2px; }
 .isaret.uyusur { text-decoration-color: var(--ok); text-decoration-style: solid; }
 .isaret.uyusmaz { text-decoration-color: var(--s2); text-decoration-style: wavy; }
+.isaret.tarih { text-decoration-color: var(--accent); text-decoration-style: dashed; }
 .isaret.cozulemedi { text-decoration-color: var(--muted); text-decoration-style: dotted; text-decoration-thickness: 3px; }
 .isaret:hover, .isaret:target { background: var(--hl); }
 .isaret-simge { font-size: 0.75em; font-weight: 700; vertical-align: super; line-height: 0; margin-left: 2px; }
+.isaret.tarih .isaret-simge { font-size: 1em; }   /* → küçük boyutta çizgiye benziyor */
 .gizli { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 .durum-satiri { font-size: 15px; color: var(--ink-2); }
 .tazelik { background: var(--warn-bg); color: var(--warn-ink); border: 1px solid var(--warn); border-radius: 6px; padding: 10px 12px; font-size: 15px; }

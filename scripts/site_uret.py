@@ -524,7 +524,7 @@ class Site:
                 f'RG: {t}, S. {n}', f'R.G. {t} - {n}', f'Resmî Gazete Tarihi: {t} Sayısı: {n}', f'RG {t}/{n} M1',
                 f'RG {t}/{n} Mük.', f'R.Gazete : Tarih : {t} Sayı : {n}', f'{t} tarihli ve {n} sayılı Mükerrer Resmî Gazete', f'RG {t[:6]}{t[-2:]}/{n}',
                 f'RG. {t}/{n}', f'{t} gün ve {n} sayılı Resmî Gazete', f'{n} sayılı ve {t} tarihli Resmî Gazete', f'RG {n} / {t}',
-                f'Resmî Gazete, Sayı: {n}, Tarih: {t}']
+                f'Resmî Gazete, Sayı: {n}, Tarih: {t}', f'{t} tarihli Resmî Gazete', f"Resmî Gazete'nin {t} tarihli sayısı"]
 
     def denetle_sayfasi(self):
         govde = self.sablon_govde('denetle.html', dipnot=h(DIPNOT),
@@ -962,12 +962,12 @@ def js_sinamalari(site, vek):
 
 
 CSV_BASLIK = ['sira', 'alinti', 'atif', 'sonuc', 'atif_onerisi', 'baglanti']
-CSV_SONUCLAR = ('uyuşuyor', 'uyuşmuyor', 'çözülemedi')
+CSV_SONUCLAR = ('uyuşuyor', 'uyuşmuyor', 'yalnız tarih', 'çözülemedi')
 
 
 def csv_denetimi(c, atiflar):
     """/denetle/ «CSV olarak indir» dosyası (bul.js denetimCsv(); BOM'u indirme ekler): csv modülüyle okunur, ilk satır başlık,
-    atıf başına bir satır (sırası ve atfı metindeki gibi), her satırda altı hücre, sonuç üç sözcükten biri; «\\n» ile biter.
+    atıf başına bir satır (sırası ve atfı metindeki gibi), her satırda altı hücre, sonuç dört sonuç adından biri; «\\n» ile biter.
     Sorunları döndürür."""
     if not c.endswith('\n') or c.startswith('\ufeff'):
         return [('satır sonu ya da BOM', c[:20], c[-20:])]
@@ -1039,7 +1039,7 @@ def canli_bolge_denetimi(s):
 
 ISARET = re.compile(r'<a class="isaret ([a-z]+)" id="isaret-(\d+)" href="#atif-(\d+)">(.*?)'
                     r'<span class="isaret-simge" aria-hidden="true">([^<]*)</span><span class="gizli">([^<]*)</span></a>', re.S)
-ISARET_SIMGE = {'uyusur': ('✓', 'uyuşuyor'), 'uyusmaz': ('✕', 'uyuşmuyor'), 'cozulemedi': ('?', 'çözülemedi')}
+ISARET_SIMGE = {'uyusur': ('✓', 'uyuşuyor'), 'uyusmaz': ('✕', 'uyuşmuyor'), 'tarih': ('→', 'yalnız tarih'), 'cozulemedi': ('?', 'çözülemedi')}
 
 
 def isaret_denetimi(metin, ds, h):
