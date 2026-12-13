@@ -59,6 +59,10 @@ EK_GIRDILER = [
     # #34 incelemesi: sayfa numarası, kanun numarası sanılan grup, boşluklu tarih, denetim karakterleri
     'RG 19.09.1923/25 102. sayfa', 'RG 12.10.2004/25.611 sayılı Kanun', 'RG 01/05/ 27 588 sayılı Kanun', '25\x01611', '25\x02611',
     '5\x01237 sayılı Kanun', 'RG 12.10.2004/25\x01611', '\x0125.611', '25.611\x01', 'Kanun No: 5\x01237',
+    # #34 incelemesi (5.): etiketli kanun numarasının ilk grubu, 0 ile başlayan grup, «yıl/numara» biçimli karar numarası
+    'Kanun Numarası : 5.237 - 12.10.2004 tarihli RG', 'Kanun No: 5.237/1', 'Karar Sayısı: 1.234/1', 'Karar Sayısı: 2.004/7',
+    '5.237/1 sayılı Kanun', '2.004/7 sayılı Genelge', '25.611/1 sayılı Kanun', '01.234', '0.611', '00.611', 'RG 12.10.2004/0.611',
+    'RG 12.10.2004/25611.1', 'RG 12.10.2004/25611.2. madde', 'RG 12.10.2004/2.004/7',
 ]
 # Metin denetimi (ayikla, denetle) için ek girdiler: Unicode boşluklar, satır sonları, İ/ı, ekler, ayrık yazılmış işaretler,
 # astral karakterler (JavaScript yerleri UTF-16 birimiyle sayar: onlarda yalnızca alıntılar karşılaştırılır).
@@ -372,6 +376,22 @@ class Beklentiler(Ortak):
         self.assertEqual(c('25.611/1'), {'ham': '25.611/1', 'k': 1, 'n': 25611, 'grup': '25.611'})
         self.assertEqual(c('5.237 sayılı Kanun'), {'ham': '5.237 sayılı Kanun', 'mevzuat': True, 'mevzuatNo': '5237'})
         self.assertEqual(c('Kanun No: 5.237'), {'ham': 'Kanun No: 5.237', 'mevzuat': True, 'mevzuatNo': '5237'})
+        # etiketli kanun numarasının ilk grubu tek başına alınmaz; «yıl/numara» biçimli karar numarası gruplu da yazılsa ayrılır:
+        # düz yazılmış numarayla aynı okuma (#34 incelemesi)
+        s = c('Kanun Numarası : 5.237 - 12.10.2004 tarihli RG')
+        self.assertEqual((s['tarih'], s['n'], 'mevzuatNo' in s), ('2004-10-12', 5237, False))
+        self.assertEqual(self.R.yanitlar('Kanun Numarası : 5.237 - 12.10.2004 tarihli RG')[0]['href'],
+                         self.R.yanitlar('Kanun Numarası: 5237 - 12.10.2004 tarihli RG')[0]['href'])
+        for q, no in (('Kanun No: 5.237/1', '5237/1'), ('Karar Sayısı: 1.234/1', '1234/1'), ('Karar Sayısı: 2.004/7', '2004/7'),
+                      ('5.237/1 sayılı Kanun', '5237/1'), ('2.004/7 sayılı Genelge', '2004/7')):
+            with self.subTest(q=q):
+                s = c(q)
+                self.assertEqual((s.get('mevzuatNo'), s.get('n')), (no, None))
+                self.assertEqual(s.get('mevzuatNo'), c(q.replace('.', '', 1)).get('mevzuatNo'))
+        # 0 ile başlayan grup binlik grubu değildir
+        for q, n in (('01.234', 1), ('0.611', 611), ('00.611', 611)):
+            with self.subTest(q=q):
+                self.assertEqual((c(q)['n'], 'grup' in c(q)), (n, False))
         # birleştirilmeyenler: bugünkü yanıt kalır
         for q, n in (('12.10', 12), ('123.456', 123), ('25.611.000', 25), ('25 611 000', 25), ('12 345 678', 12), ('1.12.345', 1),
                      ('25.6111', 25), ('RG 09.11.82/17863', 17863), ('588/1', 588), ('30473 M2', 30473), ('25,611', 25)):
@@ -430,7 +450,16 @@ class Beklentiler(Ortak):
         self.assertEqual([(a['atif'], a['metin']) for a in self.R.ayikla(metin)],
                          [('01.06.2005/25832', 'RG 01.06.2005, S. 25.832'), ('12.10.2004/25611', '12.10.2004 tarihli ve 25.611 sayılı Resmî Gazete’de')])
         self.assertEqual([d['sonuc'] for d in self.R.denetle(metin)], ['uyusur', 'uyusur'])
-        for metin in ('RG 12.10.2004/25.611.000', 'RG: 12.10.2004, 5.237 sayılı Kanun', 'RG 12.10.2004/25.6111',
+        # düz numaranın arkasındaki «.rakam» numarayı düşürmez (madde, fıkra); denetim kartı da numaranın nasıl okunduğunu söyler
+        for metin in ('RG 12.10.2004/25611.1', 'RG 12.10.2004/25611.2. madde'):
+            with self.subTest(metin=metin):
+                self.assertEqual([(a['atif'], a['metin']) for a in self.R.ayikla(metin)], [('12.10.2004/25611', 'RG 12.10.2004/25611')])
+        d = self.R.denetle('RG 01.06.2005, S. 25.832')[0]
+        self.assertEqual((d['atif'], d['sonuc'], d['kart']['satirlar'][-1]), ('01.06.2005/25832', 'uyusur', '25.832 numarası 25832 olarak okundu.'))
+        self.assertEqual(sorted(d), ['atif', 'bas', 'kart', 'kopya', 'metin', 'son', 'sonuc'])
+        self.assertNotIn('numarası 25611 olarak okundu.', self.R.denetle('RG 12.10.2004/25611')[0]['kart']['satirlar'])
+        for metin in ('RG 12.10.2004/25.611.000', 'RG: 12.10.2004, 5.237 sayılı Kanun', 'RG 12.10.2004/25.6111', 'RG 12.10.2004/0.611',
+                      'RG 12.10.2004/00.611',
                       'RG: 19.09.1923, 25.611 sayılı Kanun', 'RG 12.10.2004/25.611 sayılı Kanun'):
             with self.subTest(metin=metin):
                 self.assertEqual(self.R.ayikla(metin), [])
