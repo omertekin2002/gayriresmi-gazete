@@ -100,6 +100,14 @@
   var AY_RE = ayAdlari.join('|');
 
   // ------------------------------------------------------------ ayrıştırıcı
+  // yıl/sayı (#37; atif.py yil_sayi()): «2004/25611», «25611/2004» → [yıl, numara, kalan]
+  function yilSayi(kalan, ilk) {
+    var a = +V.bas.slice(0, 4), b = +V.son.tarih.slice(0, 4), m;
+    function yil(x) { return +x >= a && +x <= b && !ilk[+x]; }
+    if ((m = kalan.match(/(^|[^\d\/])(\d{4})\s*\/\s*(\d{2,6})(?!\d)/)) && yil(m[2]) && +m[3] > 0) return [+m[2], m[3], kalan.replace(m[0], m[1] + ' ')];
+    if ((m = kalan.match(/(^|[^\d\/])(\d{3,6})\s*\/\s*(\d{4})(?!\d)/)) && yil(m[3]) && +m[2] > 0) return [+m[3], m[2], kalan.replace(m[0], m[1] + ' ')];
+    return null;
+  }
   function cozumle(ham) {
     var q = katla(grupIsaretle(ham)), s = { ham: ham };
     if (!q) return s;
@@ -152,11 +160,12 @@
       }
       if ((m = q.match(/^(\d{4})\s*(?:yili|yil)$/))) { s.yil = +m[1]; return s; }
     }
-    // mükerrer işareti
-    if ((m = kalan.match(/(^|\D)(\d)\s*\.?\s*(?:inci|nci|uncu|ncu|nc)?\s*mukerrer/))) { s.k = +m[2]; kalan = kalan.replace(m[0], m[1] + ' '); }
+    // mükerrer işareti («Mük.» kısaltması da; /denetle/ ayikla() ile aynı)
+    if ((m = kalan.match(/(^|\D)(\d)\s*\.?\s*(?:inci|nci|uncu|ncu|nc)?\s*(?:mukerrer|muk\b)/))) { s.k = +m[2]; kalan = kalan.replace(m[0], m[1] + ' '); }
     else if ((m = kalan.match(/(\d+)\s*[- ]?\s*m\s*(\d)\b/))) { s.k = +m[2]; kalan = kalan.replace(m[0], ' ' + m[1] + ' '); }
-    else if (/mukerrer/.test(kalan)) { s.k = 1; s.kSirasiz = true; }
+    else if (/mukerrer|\bmuk\b/.test(kalan)) { s.k = 1; s.kSirasiz = true; }
     else if (!t && (m = kalan.match(/^\s*(\d{1,5})\s*\/\s*(\d)\s*$/))) { s.k = +m[2]; kalan = m[1]; }
+    if (!t && (m = yilSayi(kalan, ilk))) { s.yilAtif = m[0]; kalan = m[1] + ' ' + m[2]; }
     var sayilar = (kalan.match(/\d+/g) || []).map(Number).filter(function (x) { return x > 0 && x < 1e6; });
     if (sayilar.length) s.n = sayilar[0];
     if (s.n && ilk[s.n]) s.grup = ilk[s.n];
@@ -184,12 +193,17 @@
     if (!muk) return 'Bu numarayla 1 yayın: asıl sayı.';
     return 'Bu numarayla ' + (muk + 1) + ' yayın: asıl sayı + ' + (muk === 1 ? 'bir mükerrer' : muk + ' mükerrer') + '. Aradığınız metin bir mükerrerde olabilir.';
   }
+  function mukYok(muk, k) { return 'Bu numaranın ' + (muk ? muk + ' mükerreri var; ' + k + '. mükerrer listede yok.' : 'mükerreri yok.'); }
+  function mukKapsam() {
+    return 'Listedeki mükerrerler ' + nokta(V.gb) + ' tarihinden bu yana resmî günlük sayfalardan, daha öncesi için yalnızca arşive yüklenmiş dosyalardan gelir; ' +
+      'arşivde dosyası olmayan bir mükerrer listede de yer almaz.';
+  }
   // gn: numaranın nasıl okunduğunu söyleyen not (grupNot()), kartın sonunda
   function sayiKarti(n, k, ust, gn) {
     var b = sayiTarihi(n);
     if (!b) return sonrakiKarti(n, gn);
     var notlar = '';
-    if (k && k > b.muk) notlar = '<p>Bu numaranın ' + (b.muk ? b.muk + ' mükerreri var; ' + k + '. mükerrer listede yok.' : 'mükerreri yok.') + '</p>';
+    if (k && k > b.muk) notlar = '<p>' + mukYok(b.muk, k) + '</p>';
     var hedef = k && k <= b.muk ? k : 0, mt = baskaGun(n, hedef), t = mt || b.tarih;
     if (mt) notlar += '<p>Asıl sayı ' + n + ' başka bir günde yayımlandı: ' + gunlu(b.tarih) + '.</p>';
     if (gn) notlar += '<p>' + esc(gn) + '</p>';
@@ -252,8 +266,10 @@
       // atıftaki mükerrer asıl sayının gününde değilse uyuşmaz (sıra yazılmamışsa bu günün ilk mükerreri seçilir)
       if (k && k <= b.muk && baskaGun(n, k) && s.kSirasiz) for (j = 1; j <= b.muk; j++) if (!baskaGun(n, j)) { k = j; break; }
       if (!(k && k <= b.muk && baskaGun(n, k))) {
-        if (k && k > b.muk) not = '<p>Bu numaranın ' + (b.muk ? b.muk + ' mükerreri var; ' + k + '. mükerrer listede yok.' : 'mükerreri yok.') + '</p>';
-        else if (s.kSirasiz && b.muk > 1) not = '<p>Sıra yazılmamış; bu numaranın ' + b.muk + ' mükerreri var, ilki açılıyor.</p>';
+        // atıftaki mükerrer listede yok: nötr kart (#37)
+        if (k && k > b.muk) return kart('', '<p class="baslik">Tarih ile asıl sayı uyuşuyor; atıftaki mükerrer listede yok</p><p>Sayı ' + n + ' · ' + gunlu(t) +
+          '</p><p>' + aileMetni(n, b.muk) + '</p><p>' + mukYok(b.muk, k) + '</p><p>' + esc(mukKapsam()) + '</p>' + knp, [[n + ' sayfasını aç', sayiUrl(n)]]);
+        if (s.kSirasiz && b.muk > 1) not = '<p>Sıra yazılmamış; bu numaranın ' + b.muk + ' mükerreri var, ilki açılıyor.</p>';
         var h = k && k <= b.muk ? k : 0;
         return kart('uyusur', '<p class="baslik">' + simge('✓') + 'Tarih ile sayı uyuşuyor</p><p>Sayı ' + n + (h ? ' · ' + mukAd(t, h) : '') + ' · ' + gunlu(t) + '</p><p>' +
           aileMetni(n, b.muk) + '</p>' + not + knp, [[n + (h ? ' ' + mukAd(t, h) : '') + ' sayfasını aç', sayiUrl(n, h)]]);
@@ -274,6 +290,36 @@
     if (gn) satirlar.push(gn);
     return kart('uyusmaz', '<p class="baslik">' + simge('✕') + 'Tarih ile sayı uyuşmuyor</p>' + satirlar.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join(''), eylem);
   }
+  // yıl/sayı atfı (#37; atif.py yil_sayi_karti()): yıl uyuşursa nötr kart, uyuşmazsa ✕; yıl numaralı sayı yalnızca ikincil satır
+  function yilSayiKarti(y, n, s) {
+    var nb = sayiTarihi(n), k = s.k, gn = grupNot(s), yb = sayiTarihi(y), satirlar = [], eylem = [];
+    function p(x) { return '<p>' + esc(x) + '</p>'; }
+    if (!nb && y >= +V.son.tarih.slice(0, 4)) return sonrakiKarti(n, gn);
+    if (nb) {
+      var h = k && k <= nb.muk ? k : 0, mt = baskaGun(n, h), t = mt || nb.tarih, ty = +t.slice(0, 4), notlar = [];
+      if (ty === y) {
+        if (mt) notlar.push('Asıl sayı ' + n + ' başka bir günde yayımlandı: ' + gunlu(nb.tarih) + '.');
+        if (k && k > nb.muk) notlar.push(mukYok(nb.muk, k), mukKapsam());
+        else if (s.kSirasiz && nb.muk > 1) notlar.push('Sıra yazılmamış; bu numaranın ' + nb.muk + ' mükerreri var, ilki açılıyor.');
+        notlar.push('Atıfta tarih yerine yalnız yıl var (' + y + '); gün ve ay karşılaştırılamadı.');
+        if (gn) notlar.push(gn);
+        return kart('', '<p class="baslik">' + (k && k > nb.muk ? 'Yıl ile asıl sayı uyuşuyor; atıftaki mükerrer listede yok' : 'Yıl ile sayı uyuşuyor') +
+          '</p><p>Sayı ' + n + (h ? ' · ' + mukAd(t, h) : '') + ' · ' + gunlu(t) + '</p><p>' + aileMetni(n, nb.muk) + '</p>' + notlar.map(p).join(''),
+          [[n + (h ? ' ' + mukAd(t, h) : '') + ' sayfasını aç', sayiUrl(n, h)]]);
+      }
+      if (mt) { satirlar.push(n + ' ' + mukAd(mt, h) + ' → ' + gunlu(mt)); eylem.push([n + ' ' + mukAd(mt, h) + ' sayfasını aç', sayiUrl(n, h)]); }
+      satirlar.push(n + ' sayılı Resmî Gazete → ' + gunlu(nb.tarih)); eylem.push([n + ' sayısını aç', sayiUrl(n)]);
+      if (k && k > nb.muk) satirlar.push(mukYok(nb.muk, k));
+      satirlar.push('Atıftaki yıl: ' + y + '.');
+      var ipucu = hane(y, ty); if (ipucu) satirlar.push(ipucu);
+    } else {
+      satirlar.push(n + ' numaralı sayı listede yok (son sayı ' + V.son.sayi + ').', 'Atıftaki yıl: ' + y + '.');
+      eylem.push([y + ' listesi', yol('/yil/' + y + '/')]);
+    }
+    if (yb) { satirlar.push(y + ' sayı numarası olarak okunursa: Sayı ' + y + ' → ' + gunlu(yb.tarih) + '.'); eylem.push([y + ' sayısını aç', sayiUrl(y)]); }
+    if (gn) satirlar.push(gn);
+    return kart('uyusmaz', '<p class="baslik">' + simge('✕') + 'Yıl ile sayı uyuşmuyor</p>' + satirlar.map(p).join(''), eylem);
+  }
   function yilKarti(y, ay) {
     var ilk = +V.bas.slice(0, 4), son = +V.son.tarih.slice(0, 4);
     if (y < ilk || y > son) return kart('', '<p class="baslik">' + y + (ay ? ' ' + AY[ay - 1] : '') + '</p><p>Liste ' + ilk + '–' + son + ' yıllarını kapsıyor.</p>', []);
@@ -291,6 +337,7 @@
     if (s.ham == null || !katla(ham)) return out;
     if (s.son) return [sayiKarti(V.son.sayi, 0, 'Listedeki son sayı (' + nokta(V.son.tarih) + ')')];
     if (s.tarih && s.n) out.push(eslesmeKarti(s.tarih, s.n, s));
+    else if (s.yilAtif) out.push(yilSayiKarti(s.yilAtif, s.n, s));
     else if (s.tarih) {
       out.push(tarihKarti(s.tarih, s));
       if (s.adaylar) out.push(tarihKarti(s.adaylar[1], s));   // iki haneli yılın iki okuması da kapsamda, numara yok
@@ -393,6 +440,15 @@
   var A_NO = new RegExp(A_RG_N + ' *[:,]? *(?:\\( *)?(?:(?:sayisi|sayi|no) *(?:\\. *)?(?:: *)?|(?=\\d{3}|[1-9]\\d?\\.\\d{3}))(' + A_SAYI + ')' +
     '(?: *-? *m *([1-9])\\b| *\\(? *(' + A_MUK + ') *\\)?)?(?: *[,/;-] *(?:(?:tarihi?|\\bt\\b) *(?:\\. *)?(?:: *)?)?| *(?:tarihi?|\\bt\\b) *(?:\\. *)?(?:: *)?)' +
     '(' + A_TARIH + ')(?!(?:' + A_HG_K + ')? *(?:tarih|gun)[a-z]*\\b)(?: *-? *m *([1-9])\\b| *\\(? *(' + A_MUK + ') *\\)?)?', 'g');
+  // yıl/sayı (#37; atif.py r_yil_no, r_no_yil, r_yil_ters): «RG 2004/25611 M1», «RG 25611/2004», «2004/25611 sayılı Resmî Gazete»
+  var A_YSAYI = '\\b(?:' + A_GRUP + '|\\d{2}(?!\\d|\\.\\d)|\\d{3,6}(?!\\d|\\.\\d{3}(?!\\d)))';
+  var A_SAYI3 = '\\b(?:' + A_GRUP + '|\\d{3,6}(?!\\d|\\.\\d{3}(?!\\d)))';
+  var A_YSON = '(?! *[.\\/-] *\\d)(?: *-? *m *([1-9])\\b| *\\(? *(' + A_MUK + ') *\\)?)?' +
+    '(?! *(?:sayili\\b|numara|nolu|no\\b|kanun(?! *(?:numarasi|no\\b))|\\.? *(?:madde|fikra|bent)))';
+  var A_YIL_NO = new RegExp(A_RG_N + ' *[:,]? *(?:\\( *)?\\b(\\d{4}) *\\/ *(' + A_YSAYI + ')' + A_YSON, 'g');
+  var A_NO_YIL = new RegExp(A_RG_N + ' *[:,]? *(?:\\( *)?(' + A_SAYI3 + ') *\\/ *(\\d{4})(?!\\d)' + A_YSON, 'g');
+  var A_YIL_TERS = new RegExp('\\b(\\d{4}) *\\/ *(' + A_YSAYI + ')(?: *\\(? *(' + A_MUK + ') *\\)?)? *sayili\\b *(?:\\(? *(' + A_MUK + ') *\\)? *)?' + A_RG +
+    '(?: *\\( *(' + A_MUK + ') *\\)| *[-–—] *(' + A_MUK + '))?', 'g');
   var A_KAPA = / *\)/y;
   function tarihParcalari(t) {
     var m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/) || t.match(/^(\d{1,2}) *[.\/-] *(\d{1,2}) *[.\/-] *(\d{4}|\d{2})$/);
@@ -405,15 +461,18 @@
   function sorgulu(metin) {
     var s = String(metin), f = '', ix = [], i, j, m, out = [];
     for (i = 0; i < s.length; i++) { var k = harfKatla(s.charAt(i)); for (j = 0; j < k.length; j++) { f += k.charAt(j); ix.push(i); } }
-    var bul = [];
-    // [desen, tarih, sayı, mükerrer grupları, M<k> grupları, «S» etiketi grubu (varsa 1. grup ibareden etikete kadarki kısımdır), gün adı grubu,
-    //  numaradan önce «.», «/», «-» olamaz]
+    var bul = [], ilkYil = +V.bas.slice(0, 4), sonYil = +V.son.tarih.slice(0, 4);
+    // [desen, tarih (yıl/sayı desenlerinde yıl), sayı, mükerrer grupları, M<k> grupları, «S» etiketi grubu (varsa 1. grup ibareden etikete
+    //  kadarki kısımdır), gün adı grubu, numaradan önce «.», «/», «-» olamaz, yıl/sayı deseni]
     [[A_DUZ, 1, 3, [4, 5, 6, 7], [], 0, 2], [A_KUNYE, 2, 4, [6], [5], 3, 0], [A_ONCE, 1, 3, [4, 5], [], 0, 2],
-      [A_TERS, 3, 1, [2, 5, 6, 7], [], 0, 4, true], [A_NO, 4, 1, [3, 6], [2, 5], 0, 0]].forEach(function (d) {
+      [A_TERS, 3, 1, [2, 5, 6, 7], [], 0, 4, true], [A_NO, 4, 1, [3, 6], [2, 5], 0, 0],
+      [A_YIL_NO, 1, 2, [4], [3], 0, 0, false, true], [A_NO_YIL, 2, 1, [4], [3], 0, 0, false, true],
+      [A_YIL_TERS, 1, 2, [3, 4, 5, 6], [], 0, 0, true, true]].forEach(function (d) {
       d[0].lastIndex = 0;
       while ((m = d[0].exec(f))) {
         if (d[5] && m[d[5]] && s.charAt(ix[m.index + m[1].length]) !== 'S') continue;   // küçük «s.» sayfadır, sayı değil
         if (d[7] && m.index && /[.\/-]/.test(f.charAt(m.index - 1))) continue;   // «2004/7831 sayılı»: numara başka bir numaranın parçası
+        if (d[8] && (+m[d[1]] < ilkYil || +m[d[1]] > sonYil)) continue;   // yıl kapsam dışında
         var muk = '', mk = '';
         d[3].forEach(function (g) { if (!muk && m[g]) muk = m[g]; });
         d[4].forEach(function (g) { if (!mk && m[g]) mk = m[g]; });
@@ -421,14 +480,19 @@
         else if (muk) muk = (mk = muk.match(/^\d/)) ? 'M' + mk[0] : 'mükerrer';
         // gün adı yalnızca sorguya girer: kart, tarihe uymayan gün adını not eder (eslesmeKarti())
         var hg = d[6] && m[d[6]] ? ' ' + m[d[6]] : '';
-        var t = tarihParcalari(m[d[1]]), uc = m.index + m[0].length, ac = m[0].split('(').length - m[0].split(')').length, kp, yil = t[0], c;
-        // iki haneli yıl, çözümleyicinin seçtiği dört haneli yıla yazılır; iki okuma da numarayla uyuşmuyorsa yazıldığı gibi kalır
+        var uc = m.index + m[0].length, ac = m[0].split('(').length - m[0].split(')').length, kp, t, yil, c, on;
         var no = +m[d[2]].replace(/\D/g, '');   // binlik ayırıcılı numara («25.611») birleştirilir
-        if (yil.length === 2 && (c = cozumle(iki(t[2]) + '.' + iki(t[1]) + '.' + yil + '/' + no)).tarih && !c.denendi) yil = c.tarih.slice(0, 4);
+        if (d[8]) on = m[d[1]] + '/';
+        else {
+          t = tarihParcalari(m[d[1]]); yil = t[0];
+          // iki haneli yıl, çözümleyicinin seçtiği dört haneli yıla yazılır; iki okuma da numarayla uyuşmuyorsa yazıldığı gibi kalır
+          if (yil.length === 2 && (c = cozumle(iki(t[2]) + '.' + iki(t[1]) + '.' + yil + '/' + no)).tarih && !c.denendi) yil = c.tarih.slice(0, 4);
+          on = iki(t[2]) + '.' + iki(t[1]) + '.' + yil + '/';
+        }
         // ayraç açan atıf kapanış ayracını da alır: «Resmî Gazete (12.10.2004, 25611)»; atıftan önce açılmış ayraç alınmaz
         while (ac-- > 0) { A_KAPA.lastIndex = uc; if (!(kp = A_KAPA.exec(f))) break; uc += kp[0].length; }
-        bul.push({ i: m.index, j: uc, atif: iki(t[2]) + '.' + iki(t[1]) + '.' + yil + '/' + no + (muk ? ' ' + muk : ''),
-          sorgu: iki(t[2]) + '.' + iki(t[1]) + '.' + yil + '/' + (m[d[2]].indexOf('.') >= 0 ? m[d[2]] : no) + (muk ? ' ' + muk : '') + hg });
+        bul.push({ i: m.index, j: uc, atif: on + no + (muk ? ' ' + muk : ''),
+          sorgu: on + (m[d[2]].indexOf('.') >= 0 ? m[d[2]] : no) + (muk ? ' ' + muk : '') + hg });
       }
     });
     bul.sort(function (a, b) { return a.i - b.i || b.j - a.j; });
@@ -444,7 +508,7 @@
   function ayikla(metin) {
     return sorgulu(metin).map(function (a) { return { bas: a.bas, son: a.son, metin: a.metin, atif: a.atif }; });
   }
-  // her atıf için ilk yanıt kartı ve sonuç: uyusur, uyusmaz ya da cozulemedi (tarih de sayı da listenin sonrasında, ya da istenen mükerrer yok)
+  // her atıf için ilk yanıt kartı ve sonuç: uyusur, uyusmaz ya da cozulemedi (ilk kart nötr ya da tarih de sayı da listenin sonrasında)
   function denetle(metin) {
     return sorgulu(metin).map(function (a) {
       // kart, numara metindeki gibi yazılmış sorgudan: «25.611» birleşir ve kart bunu söyler (cozumle() ile aynı okuma)
@@ -452,8 +516,6 @@
       if (c.tarih && c.n > V.son.sayi && gunBilgisi(c.tarih).tur === 'sonra') { sonuc = 'cozulemedi'; k = sonrakiKarti(c.n, grupNot(c)); }
       else if (sonuc !== 'uyusur' && sonuc !== 'uyusmaz') sonuc = 'cozulemedi';
       h = +((k.href && k.href.match(/#m(\d+)$/) || [0, 0])[1]);
-      // istenen mükerrer listede yoksa (kart asıl sayıya dönmüşse) atıf çözülemedi sayılır, nötr sayı kartı gösterilir ve kopya verilmez
-      if (sonuc === 'uyusur' && c.k && (!h || (!c.kSirasiz && c.k !== h))) { sonuc = 'cozulemedi'; k = sayiKarti(c.n, c.k, null, grupNot(c)); }
       if (sonuc === 'uyusur') {
         kopya = nokta(c.tarih) + ' tarihli ve ' + c.n + (h ? ' (' + mukAd(c.tarih, h) + ')' : '') + ' sayılı Resmî Gazete';
       }
