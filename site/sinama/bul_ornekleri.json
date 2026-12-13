@@ -125,5 +125,8 @@
   {"q": "Karar Sayısı: 1.234/1", "kart_sayisi": 1, "ilk_baglanti": "https://www.mevzuat.gov.tr/", "icermez": ["/sayi/234/", "/sayi/1234/"]},
   {"q": "2.004/7 sayılı Genelge", "kart_sayisi": 1, "ilk_baglanti": "https://www.mevzuat.gov.tr/", "icerir": ["2004/7 bir kanun ya da karar numarası gibi görünüyor"], "icermez": ["/sayi/2004/"]},
   {"q": "01.234", "ilk_baglanti": "/sayi/1/", "icermez": ["/sayi/1234/", "olarak okundu"], "not": "0 ile başlayan grup binlik grubu değildir"},
-  {"q": "0.611", "ilk_baglanti": "/sayi/611/", "icermez": ["olarak okundu"]}
+  {"q": "0.611", "ilk_baglanti": "/sayi/611/", "icermez": ["olarak okundu"]},
+  {"q": "12 Ekim 2004 Pazartesi tarihli ve 25611 sayılı Resmî Gazete", "sinif": "uyusur", "ilk_baglanti": "/sayi/25611/", "icerir": ["Yazdığınız gün adı (Pazartesi) bu tarihle uyuşmuyor."], "not": "tarih ile sayı uyuşur, gün adı uymaz (#35)"},
+  {"q": "12 Ekim 2004 Salı tarihli ve 25611 sayılı Resmî Gazete", "sinif": "uyusur", "ilk_baglanti": "/sayi/25611/", "icermez": ["gün adı"]},
+  {"q": "RG 01.05.1927/588 M1 Cuma", "sinif": "uyusur", "ilk_baglanti": "/sayi/588/#m1", "icerir": ["Yazdığınız gün adı (Cuma) bu tarihle uyuşmuyor."]}
 ]
