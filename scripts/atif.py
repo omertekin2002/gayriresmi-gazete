@@ -167,17 +167,27 @@ class Cozumleyici:
         # ayikla() desenleri (bul.js A_TARIH, A_DUZ, A_KUNYE, A_ONCE); katlı metinde boşluklar tek ' ' olduğundan \s kullanılmaz
         tarih = (r'\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2} *\. *\d{1,2} *\. *' + _A_YIL + r'|\d{1,2} */ *\d{1,2} */ *' + _A_YIL
                  + r'|\d{1,2} *- *\d{1,2} *- *' + _A_YIL + r'|\d{1,2} *(?:\. *)?(?:' + ay_re + r')[a-z]* *,? *\d{4})(?!\d)')
-        self.r_duz = _re('(' + tarih + r') *tarih(?:li|i)?\b *,? *(?:ve +)?(' + _A_SAYI + r')(?: *\(? *(' + _A_MUK + r') *\)?)? *sayili\b *'
+        self.r_duz = _re('(' + tarih + ')(?:' + _A_HG + ')? *' + _A_TARIHLI + r'(?: *,)? *(?:ve +)?(' + _A_SAYI + r')(?: *\(? *(' + _A_MUK + r') *\)?)? *sayili\b *'
                          r'(?:\(? *(' + _A_MUK + r') *\)? *)?' + _A_RG + r'(?: *\( *(' + _A_MUK + r') *\)| *[-–—] *(' + _A_MUK + r'))?')
         # künye: 1. grup ibareden «S» etiketine kadarki kısım; «S.»/«S:» yalnızca özgün metinde büyük S ise sayıdır (ayikla())
-        self.r_kunye = _re('(' + _A_RG + r' *[:,]? *(?:\( *)?(?:(?:tarihi? *(?:ve *sayisi)?|\bt *[.:]) *:? *)?(' + tarih + r') *(?:[,/;-] *)*'
+        self.r_kunye = _re('(' + _A_RG_N + r' *[:,]? *(?:\( *)?(?:(?:tarihi? *(?:ve *sayisi)?|\bt *[.:]) *:? *)?(' + tarih + r') *(?:[,/;-] *)*'
                            r'(?:' + _A_RG + ' *)?)'
                            r'(?:(?:sayisi|sayi|no) *\.? *:? *|\b(s) *[.:] *)?(' + _A_SAYI + r')(?: *-? *m *([1-9])\b| *\(? *(' + _A_MUK + r') *\)?)?'
                            r'(?! *(?:sayili\b|numara|nolu|no\b|kanun(?! *(?:numarasi|no\b))|\.? *(?:madde|fikra|bent)))')   # sonra gelen «Kanun Numarası» yeni bir künyedir
         # ibare önce: «Resmî Gazete'nin <tarih> tarihli ve <sayı> sayılı nüshasında»; sayıdan sonra yalnızca izin verilen sözler
-        self.r_once = _re(_A_RG + r' *,? *(' + tarih + r') *tarih(?:li|i|inde)?\b *,? *(?:ve +)?(' + _A_SAYI + r')(?: *\(? *(' + _A_MUK
+        self.r_once = _re(_A_RG_N + r'(?: *,)? *(' + tarih + ')(?:' + _A_HG + r')? *(?:tarih(?:li|i|inde)?|gun(?:lu|unde)?)\b(?: *,)? *(?:ve +)?(' + _A_SAYI + r')(?: *\(? *(' + _A_MUK
                           + r') *\)?)? *sayi(?:li)?\b(?: *\(? *(' + _A_MUK + r') *\)?)?'
                           r"(?= *(?:nusha|sayisi|sayid[ae]\b|ile\b|' *d[ae] +yayimlan|[.;!?)\]»\"”]|\Z)| *" + _A_RG + ')')
+        # sayı önce, düzyazı (bul.js A_TERS): «25611 sayılı ve 12.10.2004 tarihli Resmî Gazete»; ibare şarttır; numaradan önce «.», «/»,
+        # «-» olamaz (sorgulu() denetler: «2004/7831 sayılı ve …»)
+        self.r_ters = _re('(' + _A_SAYI + r')(?: *\(? *(' + _A_MUK + r') *\)?)? *sayili\b(?: *,)? *(?:ve +)?(' + tarih + ')(?:' + _A_HG + ')? *'
+                          + _A_TARIHLI + r' *(?:\(? *(' + _A_MUK + r') *\)? *)?' + _A_RG + r'(?: *\( *(' + _A_MUK + r') *\)| *[-–—] *(' + _A_MUK + r'))?')
+        # sayı önce, künye (bul.js A_NO): «RG 25611 / 12.10.2004», «Resmî Gazete, Sayı: 25611, Tarih: 12.10.2004»; etiketsiz numara en az
+        # üç hanedir (ya da binlik ayırıcılıdır); tarihten sonra ([gün adı] «tarihli», «tarihinde», «günlü» …) bir tarih sözü gelirse
+        # tarih atfın değil cümlenin ya da başka bir mevzuatındır
+        self.r_no = _re(_A_RG_N + r' *[:,]? *(?:\( *)?(?:(?:sayisi|sayi|no) *(?:\. *)?(?:: *)?|(?=\d{3}|[1-9]\d?\.\d{3}))(' + _A_SAYI + ')'
+                        r'(?: *-? *m *([1-9])\b| *\(? *(' + _A_MUK + r') *\)?)?(?: *[,/;-] *(?:(?:tarihi?|\bt\b) *(?:\. *)?(?:: *)?)?| *(?:tarihi?|\bt\b) *(?:\. *)?(?:: *)?)'
+                        '(' + tarih + ')(?!(?:' + _A_HG_K + r')? *(?:tarih|gun)[a-z]*\b)(?: *-? *m *([1-9])\b| *\(? *(' + _A_MUK + r') *\)?)?')
         # cozumle(): «[<tarih> tarihli ve] 5237 sayılı [Türk Ceza] Kanunu», «2004/7 sayılı Genelge» → 1. grup önceki karakter (tarihin
         # yılı ya da «RG tarih/sayı» numarası mevzuat numarası sayılmasın diye rakam, harf, «.», «/», «-» ya da binlik işareti U+0001
         # olamaz: «RG 12.10.2004/25.611 sayılı Kanun»daki 611 mevzuat numarası değildir), 2. grup mevzuatın numarası
@@ -485,6 +495,8 @@ class Cozumleyici:
     def eslesme_karti(self, t, n, s):
         b, nb, k = self.gun_bilgisi(t), self.sayi_tarihi(n), s.get('k')
         not_, kn, gn = '', self.kisa_not(s, t), self.grup_not(s)
+        # tarih ile sayı uyuşsa da yazılan gün adı tarihe uymuyorsa söylenir (tarih_karti() ile aynı not); sonuç yine uyuşur
+        wn = f"Yazdığınız gün adı ({O.GUN[s['gun']]}) bu tarihle uyuşmuyor." if s.get('gun') is not None and s['gun'] != hafta_gunu(t) else ''
         # yalnız mükerrer yayımlanan gün (istisna): atıftaki numara o günün mükerrerlerinden biriyse uyuşur
         if b['tur'] == 'istisna' and nb:
             bu = [p for p in b['liste'] if p[0] == n and p[1]]
@@ -499,7 +511,7 @@ class Cozumleyici:
                     not_ = f'Sıra yazılmamış; bu tarihte bu numaranın {len(bu)} mükerreri var, ilki açılıyor.'
             if sec:
                 ad = self.muk_ad(t, sec)
-                notlar = [f"Asıl sayı {n} başka bir günde yayımlandı: {gunlu(nb['tarih'])}.", not_, kn, gn]
+                notlar = [f"Asıl sayı {n} başka bir günde yayımlandı: {gunlu(nb['tarih'])}.", not_, wn, kn, gn]
                 return _kart('eslesme', 'uyusur', ['✓ Tarih ile sayı uyuşuyor', f'Sayı {n} · {ad} · {gunlu(t)}', aile_metni(n, nb['muk'])]
                              + [x for x in notlar if x], [[f'{n} {ad} sayfasını aç', self.sayi_url(n, sec)]], notlar,
                              sayi=n, mukerrer=sec, mukerrer_adi=ad, tarih=t)
@@ -518,8 +530,8 @@ class Cozumleyici:
                 h = k if k and k <= b['muk'] else 0
                 ad = self.muk_ad(t, h) if h else None
                 return _kart('eslesme', 'uyusur', ['✓ Tarih ile sayı uyuşuyor', f'Sayı {n}' + (f' · {ad}' if ad else '') + f' · {gunlu(t)}',
-                                                   aile_metni(n, b['muk'])] + [x for x in (not_, kn, gn) if x],
-                             [[f'{n}' + (f' {ad}' if ad else '') + ' sayfasını aç', self.sayi_url(n, h)]], [not_, kn, gn],
+                                                   aile_metni(n, b['muk'])] + [x for x in (not_, wn, kn, gn) if x],
+                             [[f'{n}' + (f' {ad}' if ad else '') + ' sayfasını aç', self.sayi_url(n, h)]], [not_, wn, kn, gn],
                              sayi=n, mukerrer=h, mukerrer_adi=ad, tarih=t)
         satirlar, eylem, notlar = [], [], []
         mt = self.baska_gun(n, k) if nb and k and k <= nb['muk'] else None
@@ -639,15 +651,20 @@ class Cozumleyici:
                 ix.append(i)
         f = ''.join(f)
         bul = []
-        # (desen, tarih, sayı, mükerrer grupları, M<k> grubu, «S» etiketi grubu (varsa 1. grup ibareden etikete kadarki kısımdır))
-        for desen, gt, gs, gm, gk, ge in ((self.r_duz, 1, 2, (3, 4, 5, 6), 0, 0), (self.r_kunye, 2, 4, (6,), 5, 3),
-                                          (self.r_once, 1, 2, (3, 4), 0, 0)):
+        # (desen, tarih, sayı, mükerrer grupları, M<k> grupları, «S» etiketi grubu (varsa 1. grup ibareden etikete kadarki kısımdır),
+        # gün adı grubu, numaradan önce «.», «/», «-» olamaz)
+        for desen, gt, gs, gm, gk, ge, gg, sol in ((self.r_duz, 1, 3, (4, 5, 6, 7), (), 0, 2, False), (self.r_kunye, 2, 4, (6,), (5,), 3, 0, False),
+                                                   (self.r_once, 1, 3, (4, 5), (), 0, 2, False), (self.r_ters, 3, 1, (2, 5, 6, 7), (), 0, 4, True),
+                                                   (self.r_no, 4, 1, (3, 6), (2, 5), 0, 0, False)):
             for m in desen.finditer(f):
                 if ge and m[ge] and s[ix[m.start() + len(m[1])]] != 'S':
                     continue   # küçük «s.» sayfadır, sayı değil
+                if sol and m.start() and f[m.start() - 1] in './-':
+                    continue   # «2004/7831 sayılı»: numara başka bir numaranın parçası
                 muk = next((m[g] for g in gm if m[g]), '')
-                if gk and m[gk]:
-                    muk = 'M' + m[gk]
+                mk = next((m[g] for g in gk if m[g]), '')
+                if mk:
+                    muk = 'M' + mk
                 elif muk:
                     muk = 'M' + muk[0] if muk[0] in '0123456789' else 'mükerrer'
                 y, ay, gun = self.tarih_parcalari(m[gt])
@@ -662,7 +679,9 @@ class Cozumleyici:
                 while ac > 0 and (kp := _A_KAPA.match(f, uc)):
                     uc, ac = kp.end(), ac - 1
                 bul.append({'i': m.start(), 'j': uc, 'atif': f'{gun:02d}.{ay:02d}.{y}/{no}' + (f' {muk}' if muk else ''),
-                            'sorgu': f'{gun:02d}.{ay:02d}.{y}/{m[gs] if "." in m[gs] else no}' + (f' {muk}' if muk else '')})
+                            'sorgu': f'{gun:02d}.{ay:02d}.{y}/{m[gs] if "." in m[gs] else no}' + (f' {muk}' if muk else '')
+                            # gün adı yalnızca sorguya girer: kart, tarihe uymayan gün adını not eder (eslesme_karti())
+                            + (f' {m[gg]}' if gg and m[gg] else '')})
         bul.sort(key=lambda b: (b['i'], -b['j']))
         out, son = [], -1
         for b in bul:
@@ -709,6 +728,12 @@ _A_KAPA = re.compile(r' *\)')
 _A_MUK = r"(?:\d *\.? *(?:'? *(?:inci|nci|uncu|ncu|nc|unci)\b)? *)?(?:mukerrer[a-z]*|muk\b\.?)"   # «Mük.» kısaltması da
 _A_RG = (r"(?:\bresmi *gazete[a-z]*(?:'[a-z]+)?|\br *\. *gazete[a-z]*(?:'[a-z]+)?|\br *\. *g\b\.?(?:'[a-z]+)?|\brg\b(?:'[a-z]+)?|"
          r"\bceride-?i? *resmiye[a-z]*(?:'[a-z]+)?)")
+# atfı başlatan ibare noktalı da yazılabilir («RG. 12.10.2004/25611»); yalnızca ibareden sonra tarih ya da sayı gelen desenlerde (bul.js A_RG_N)
+_A_RG_N = _A_RG.replace(r"\brg\b(?:'[a-z]+)?", r"\brg\b(?:'[a-z]+|\.)?")
+# tarihle «tarihli» arasındaki gün adı (bul.js A_HG); «(?: *,)? *»: boşluklar tek bir biçimde bölünür (geri izleme küpe çıkmaz)
+_A_HG = r'(?: *,)? *(pazartesi|cumartesi|carsamba|persembe|pazar|sali|cuma)\b'
+_A_HG_K = r'(?: *,)? *(?:pazartesi|cumartesi|carsamba|persembe|pazar|sali|cuma)\b'   # yakalamayan
+_A_TARIHLI = r'(?:tarih(?:li|i)?|gun(?:lu)?)\b'   # «tarihli», «tarih», «günlü», «gün»
 _A_ISO = _re(r'^(\d{4})-(\d{1,2})-(\d{1,2})\Z')
 _A_NOKTALI = _re(r'^(\d{1,2}) *[./-] *(\d{1,2}) *[./-] *(\d{4}|\d{2})\Z')
 _MEVZUAT = _re(r'\b(kanun|kanunu|karari|kararname|khk|cbk|yonetmelik|teblig|genelge)\b')

@@ -522,7 +522,9 @@ class Site:
         t, n = O.tarih_nokta(a.tarih), a.sayi
         return [f'{t} tarihli ve {n} sayılı Resmî Gazete', f"Resmî Gazete'nin {t} tarihli ve {n} sayılı nüshası", f'RG {t}/{n}',
                 f'RG: {t}, S. {n}', f'R.G. {t} - {n}', f'Resmî Gazete Tarihi: {t} Sayısı: {n}', f'RG {t}/{n} M1',
-                f'RG {t}/{n} Mük.', f'R.Gazete : Tarih : {t} Sayı : {n}', f'{t} tarihli ve {n} sayılı Mükerrer Resmî Gazete', f'RG {t[:6]}{t[-2:]}/{n}']
+                f'RG {t}/{n} Mük.', f'R.Gazete : Tarih : {t} Sayı : {n}', f'{t} tarihli ve {n} sayılı Mükerrer Resmî Gazete', f'RG {t[:6]}{t[-2:]}/{n}',
+                f'RG. {t}/{n}', f'{t} gün ve {n} sayılı Resmî Gazete', f'{n} sayılı ve {t} tarihli Resmî Gazete', f'RG {n} / {t}',
+                f'Resmî Gazete, Sayı: {n}, Tarih: {t}']
 
     def denetle_sayfasi(self):
         govde = self.sablon_govde('denetle.html', dipnot=h(DIPNOT),
@@ -940,6 +942,7 @@ def js_sinamalari(site, vek):
         elif 'sinif' in o and siniflar != o['sinif']:
             kotu_m.append((o['metin'][:40], 'sınıf', siniflar, o['sinif']))
         kotu_m += [(o['metin'][:40], 'içermiyor', p) for p in o.get('icerir', []) if p not in h_]
+        kotu_m += [(o['metin'][:40], 'içeriyor', p) for p in o.get('icermez', []) if p in h_]
         if 'alinti' in o and [d['metin'] for d in ds] != o['alinti']:
             kotu_m.append((o['metin'][:40], 'alıntı', [d['metin'] for d in ds], o['alinti']))
         if 'undefined' in h_:
