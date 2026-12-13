@@ -58,5 +58,7 @@
   {"metin": "RG 19.09.1923/25 102. sayfada yayımlandı.", "atif": ["19.09.1923/25"], "sinif": ["uyusur"], "alinti": ["RG 19.09.1923/25"], "not": "boşluktan sonraki sayfa numarası birleşmez"},
   {"metin": "RG: 19.09.1923, 25.611 sayılı Kanun ve RG 12.10.2004/25.611 sayılı Kanun", "atif": [], "not": "kanun numarası olan binlik gruplu sayı atıf değildir; ilk grubu tek başına alınmaz"},
   {"metin": "RG 12.10.2004/25611.2. maddesi ve RG 12.10.2004/0.611 ile RG 12.10.2004/00.611", "atif": ["12.10.2004/25611"], "sinif": ["uyusur"], "alinti": ["RG 12.10.2004/25611"], "not": "düz numaranın arkasındaki «.rakam» numarayı düşürmez; 0 ile başlayan grup binlik grubu değildir (#34 incelemesi)"},
-  {"metin": "RG 15.12.2099/99.999 ve RG 01.06.2005, S. 25.611", "atif": ["15.12.2099/99999", "01.06.2005/25611"], "sinif": ["cozulemedi", "uyusmaz"], "icerir": ["25.611 numarası 25611 olarak okundu."], "not": "denetim kartı da numaranın nasıl okunduğunu söyler"}
+  {"metin": "RG 15.12.2099/99.999 ve RG 01.06.2005, S. 25.611", "atif": ["15.12.2099/99999", "01.06.2005/25611"], "sinif": ["cozulemedi", "uyusmaz"], "icerir": ["99.999 numarası 99999 olarak okundu.", "25.611 numarası 25611 olarak okundu."], "not": "denetim kartı da numaranın nasıl okunduğunu söyler"},
+  {"metin": "RG 12.10.2004/25.611 M1", "atif": ["12.10.2004/25611 M1"], "sinif": ["cozulemedi"], "icerir": ["25.611 numarası 25611 olarak okundu."], "not": "listede olmayan mükerrerin kartında da not"},
+  {"metin": "Resmî Gazete 12.10.2004, 250.000 adet; RG 12.10.2004/256.110 ve RG 12.10.2004/123.456.789", "atif": [], "not": "üç haneli sayının arkasındaki «.üç hane» daha büyük bir sayıdır, atıf değildir"}
 ]

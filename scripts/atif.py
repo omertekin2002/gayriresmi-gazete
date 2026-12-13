@@ -684,14 +684,14 @@ class Cozumleyici:
             k = self.yanitlar(q)[0]
             sonuc, kopya = k['sinif'], None
             if c.get('tarih') and c.get('n', 0) > self.V['son']['sayi'] and self.gun_bilgisi(c['tarih'])['tur'] == 'sonra':
-                sonuc, k = 'cozulemedi', self.sonraki_karti(c['n'])
+                sonuc, k = 'cozulemedi', self.sonraki_karti(c['n'], self.grup_not(c))
             elif sonuc not in ('uyusur', 'uyusmaz'):
                 sonuc = 'cozulemedi'
             m = re.search(r'#m(\d+)\Z', k['href'] or '')
             h = int(m[1]) if m else 0
             # istenen mükerrer listede yoksa (kart asıl sayıya dönmüşse) atıf çözülemedi sayılır, nötr sayı kartı gösterilir ve kopya verilmez
             if sonuc == 'uyusur' and c.get('k') and (not h or (not c.get('kSirasiz') and c['k'] != h)):
-                sonuc, k = 'cozulemedi', self.sayi_karti(c['n'], c['k'])
+                sonuc, k = 'cozulemedi', self.sayi_karti(c['n'], c['k'], None, self.grup_not(c))
             if sonuc == 'uyusur':
                 kopya = (f"{nokta(c['tarih'])} tarihli ve {c['n']}" + (f" ({self.muk_ad(c['tarih'], h)})" if h else '')
                          + ' sayılı Resmî Gazete')
@@ -701,9 +701,9 @@ class Cozumleyici:
 
 # ayikla(): katlı metinde (harf_katla) sayı, mükerrer işareti ve Resmî Gazete ibaresi
 # sayı: önce binlik ayırıcılı biçim («25.611»; bul.js A_GRUP, A_SAYI), sonra düz numara; «.rakam» ile süren 1–2 haneli numara
-# alınmaz («25.611.000» 25 değildir), «25611.1» 25611'dir
+# ve «.üç hane» ile süren numara alınmaz («25.611.000» 25, «250.000 adet» 250 değildir), «25611.1» 25611'dir
 _A_GRUP = r'[1-9]\d?\.\d{3}(?!\d|\.\d| \d{3}(?!\d))'
-_A_SAYI = r'\b(?:' + _A_GRUP + r'|\d{1,2}(?!\d|\.\d)|\d{3,6}(?!\d))'
+_A_SAYI = r'\b(?:' + _A_GRUP + r'|\d{1,2}(?!\d|\.\d)|\d{3,6}(?!\d|\.\d{3}(?!\d)))'
 _A_YIL = r'(?:\d{4}|\d{2})'   # iki haneli yıl da: «12.10.04 tarihli ve 25611 sayılı Resmî Gazete»
 _A_KAPA = re.compile(r' *\)')
 _A_MUK = r"(?:\d *\.? *(?:'? *(?:inci|nci|uncu|ncu|nc|unci)\b)? *)?(?:mukerrer[a-z]*|muk\b\.?)"   # «Mük.» kısaltması da

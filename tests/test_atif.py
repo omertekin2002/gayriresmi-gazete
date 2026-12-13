@@ -458,8 +458,14 @@ class Beklentiler(Ortak):
         self.assertEqual((d['atif'], d['sonuc'], d['kart']['satirlar'][-1]), ('01.06.2005/25832', 'uyusur', '25.832 numarası 25832 olarak okundu.'))
         self.assertEqual(sorted(d), ['atif', 'bas', 'kart', 'kopya', 'metin', 'son', 'sonuc'])
         self.assertNotIn('numarası 25611 olarak okundu.', self.R.denetle('RG 12.10.2004/25611')[0]['kart']['satirlar'])
+        # çözülemeyen ya da listenin sonrasındaki atıfın kartında da not var
+        for metin, son in (('RG 12.10.2004/25.611 M1', '25.611 numarası 25611 olarak okundu.'), ('RG 15.12.2099/99.999', '99.999 numarası 99999 olarak okundu.')):
+            with self.subTest(metin=metin):
+                d = self.R.denetle(metin)[0]
+                self.assertEqual((d['sonuc'], d['kart']['satirlar'][-1]), ('cozulemedi', son))
         for metin in ('RG 12.10.2004/25.611.000', 'RG: 12.10.2004, 5.237 sayılı Kanun', 'RG 12.10.2004/25.6111', 'RG 12.10.2004/0.611',
-                      'RG 12.10.2004/00.611',
+                      'RG 12.10.2004/00.611', 'Resmî Gazete 12.10.2004, 250.000 adet', 'RG 12.10.2004 - 100.000 TL', 'RG 12.10.2004; 150.000.000 TL',
+                      'RG 12.10.2004/256.110', 'RG 12.10.2004/123.456.789', 'RG 12.10.2004/25611.000',
                       'RG: 19.09.1923, 25.611 sayılı Kanun', 'RG 12.10.2004/25.611 sayılı Kanun'):
             with self.subTest(metin=metin):
                 self.assertEqual(self.R.ayikla(metin), [])

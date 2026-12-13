@@ -340,8 +340,8 @@
   var A_YIL = '(?:\\d{4}|\\d{2})';   // iki haneli yıl da: «12.10.04 tarihli ve 25611 sayılı Resmî Gazete»
   var A_TARIH = '\\b(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2} *\\. *\\d{1,2} *\\. *' + A_YIL + '|\\d{1,2} */ *\\d{1,2} */ *' + A_YIL + '|\\d{1,2} *- *\\d{1,2} *- *' + A_YIL + '|' +
     '\\d{1,2} *(?:\\. *)?(?:' + AY_RE + ')[a-z]* *,? *\\d{4})(?!\\d)';
-  // sayı: önce binlik ayırıcılı biçim («25.611»), sonra düz numara; «.rakam» ile süren 1–2 haneli numara alınmaz («25.611.000» 25 değildir), «25611.1» 25611'dir
-  var A_SAYI = '\\b(?:' + A_GRUP + '|\\d{1,2}(?!\\d|\\.\\d)|\\d{3,6}(?!\\d))';
+  // sayı: önce binlik ayırıcılı biçim («25.611»), sonra düz numara; «.rakam» ile süren 1–2 haneli numara ve «.üç hane» ile süren numara alınmaz («25.611.000» 25, «250.000 adet» 250 değildir), «25611.1» 25611'dir
+  var A_SAYI = '\\b(?:' + A_GRUP + '|\\d{1,2}(?!\\d|\\.\\d)|\\d{3,6}(?!\\d|\\.\\d{3}(?!\\d)))';
   // cozumle(): «[tarih tarihli ve] 5237 sayılı [Türk Ceza] Kanunu», «2004/7 sayılı Genelge»; sorgudan çıkarılır
   // önceki karakter işaret (U+0001) de olamaz: «RG 12.10.2004/25.611 sayılı Kanun»daki 611 mevzuat numarası değildir
   var MEVZUAT_NO = new RegExp('(^|[^\\w.\\/\\u0001-])(?:(?:' + A_TARIH + ') *tarih(?:li|i)?\\b *,? *(?:ve +)?)?((?:(?:\\d{4}|[1-9]\\u0001\\d{3}) *\\/ *)?(?:' + M_GRUP + '|\\d+)) *sayili +(?:(?!resmi\\b|rg\\b|gazete)[a-z]+ +){0,6}?' +
@@ -420,11 +420,11 @@
     return sorgulu(metin).map(function (a) {
       // kart, numara metindeki gibi yazılmış sorgudan: «25.611» birleşir ve kart bunu söyler (cozumle() ile aynı okuma)
       var c = cozumle(a.sorgu), kartlar = yanitlar(a.sorgu), k = kartlar[0], sonuc = k.sinif, kopya = null, h;
-      if (c.tarih && c.n > V.son.sayi && gunBilgisi(c.tarih).tur === 'sonra') { sonuc = 'cozulemedi'; k = sonrakiKarti(c.n); }
+      if (c.tarih && c.n > V.son.sayi && gunBilgisi(c.tarih).tur === 'sonra') { sonuc = 'cozulemedi'; k = sonrakiKarti(c.n, grupNot(c)); }
       else if (sonuc !== 'uyusur' && sonuc !== 'uyusmaz') sonuc = 'cozulemedi';
       h = +((k.href && k.href.match(/#m(\d+)$/) || [0, 0])[1]);
       // istenen mükerrer listede yoksa (kart asıl sayıya dönmüşse) atıf çözülemedi sayılır, nötr sayı kartı gösterilir ve kopya verilmez
-      if (sonuc === 'uyusur' && c.k && (!h || (!c.kSirasiz && c.k !== h))) { sonuc = 'cozulemedi'; k = sayiKarti(c.n, c.k); }
+      if (sonuc === 'uyusur' && c.k && (!h || (!c.kSirasiz && c.k !== h))) { sonuc = 'cozulemedi'; k = sayiKarti(c.n, c.k, null, grupNot(c)); }
       if (sonuc === 'uyusur') {
         kopya = nokta(c.tarih) + ' tarihli ve ' + c.n + (h ? ' (' + mukAd(c.tarih, h) + ')' : '') + ' sayılı Resmî Gazete';
       }
