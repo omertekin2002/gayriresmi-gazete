@@ -78,5 +78,7 @@
   {"metin": "25611 sayılı ve 13.10.2004 tarihli Resmî Gazete", "atif": ["13.10.2004/25611"], "sinif": ["uyusmaz"], "alinti": ["25611 sayılı ve 13.10.2004 tarihli Resmî Gazete"]},
   {"metin": "RG 30473 M2 / 09.07.2018", "atif": ["09.07.2018/30473 M2"], "sinif": ["uyusur"], "alinti": ["RG 30473 M2 / 09.07.2018"]},
   {"metin": "5237 sayılı ve 26.9.2004 tarihli Türk Ceza Kanunu ile RG. 25611 sayfa 3. Bkz. RG. 12 kişilik kurul 2004 yılında toplandı; RG 3, 12.10.2004 günü.", "atif": [], "not": "ibaresiz sayı önce atıf, sayfa numarası, cümle sonundaki «RG.» ve etiketsiz kısa numara atıf değildir (#35)"},
-  {"metin": "RG 25611, 26.9.2004 tarihli ve 5237 sayılı Kanun", "atif": [], "not": "sayı önce künyede tarih bir mevzuatın tarihiyse atıf alınmaz (#35)"}
+  {"metin": "RG 25611, 26.9.2004 tarihli ve 5237 sayılı Kanun", "atif": [], "not": "sayı önce künyede tarih bir mevzuatın tarihiyse atıf alınmaz (#35)"},
+  {"metin": "Bakanlar Kurulunun 2004/7831 sayılı ve 12.10.2004 tarihli Resmî Gazete'de yayımlanan Kararı; Esas No: 2004/1 sayılı ve 12.10.2004 tarihli RG.", "atif": [], "not": "sayı önce düzyazıda numara başka bir numaranın («2004/7831») parçası olamaz (#35 incelemesi)"},
+  {"metin": "RG 25611, 26.9.2004 günlü ve 5237 sayılı Kanun; RG 25611, 26.9.2004 Pazar tarihli ve 5237 sayılı Kanun; Kanun RG. 2004, 12.10.2004 tarihinde yürürlüğe girdi.", "atif": [], "not": "sayı önce künyede tarihten sonra bir tarih sözü («günlü», gün adı, «tarihinde») gelirse atıf alınmaz (#35 incelemesi)"}
 ]

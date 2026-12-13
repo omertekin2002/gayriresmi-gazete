@@ -362,10 +362,12 @@
   // gelen desenlerde (künye, ibare önce, sayı önce) alınır; düzyazının sonundaki «… sayılı RG.» cümlenin noktasıdır.
   var A_RG_N = A_RG.replace("\\brg\\b(?:'[a-z]+)?", "\\brg\\b(?:'[a-z]+|\\.)?");
   // tarihle «tarihli» arasındaki gün adı: «12 Ekim 2004 Salı tarihli ve 25611 sayılı Resmî Gazete»; denetle() kartında yanlış gün adı not edilir
-  var A_HG = ' *,? *(pazartesi|cumartesi|carsamba|persembe|pazar|sali|cuma)\\b';
+  // «(?: *,)? *»: boşluklar tek bir biçimde bölünür (« *,? *» uzun boşluk dizilerinde geri izlemeyi küpe çıkarır)
+  var A_HG = '(?: *,)? *(pazartesi|cumartesi|carsamba|persembe|pazar|sali|cuma)\\b';
+  var A_HG_K = '(?: *,)? *(?:pazartesi|cumartesi|carsamba|persembe|pazar|sali|cuma)\\b';   // yakalamayan
   var A_TARIHLI = '(?:tarih(?:li|i)?|gun(?:lu)?)\\b';   // «tarihli», «tarih», «günlü», «gün»
   // düzyazı: «12/10/2004 tarihli ve 25611 sayılı [Mükerrer] Resmî Gazete'de» ya da «… Resmî Gazete - [2.] Mükerrer» → tarih, sayı, mükerrer
-  var A_DUZ = new RegExp('(' + A_TARIH + ')(?:' + A_HG + ')? *' + A_TARIHLI + ' *,? *(?:ve +)?(' + A_SAYI + ')(?: *\\(? *(' + A_MUK + ') *\\)?)? *sayili\\b *' +
+  var A_DUZ = new RegExp('(' + A_TARIH + ')(?:' + A_HG + ')? *' + A_TARIHLI + '(?: *,)? *(?:ve +)?(' + A_SAYI + ')(?: *\\(? *(' + A_MUK + ') *\\)?)? *sayili\\b *' +
     '(?:\\(? *(' + A_MUK + ') *\\)? *)?' + A_RG + '(?: *\\( *(' + A_MUK + ') *\\)| *[-–—] *(' + A_MUK + '))?', 'g');
   // künye: «RG 09.11.1982/17863 M1», «Resmî Gazete Tarihi: 10.12.2003 Sayısı: 25312», «RG: 12.10.2004, S. 25611», «RG T: … S: …»,
   // «Resmî Gazete (12.10.2004, 25611)» → (ibareden sayıya kadarki kısım), tarih, «S» etiketi, sayı, M<k>, mükerrer.
@@ -376,19 +378,21 @@
   // ibare önce: «Resmî Gazete'nin 1 Temmuz 2012 tarihli ve 28340 sayılı nüshasında», «Resmî Gazete'de 12.10.2004 tarih ve 25611 sayı ile»
   // → tarih, sayı, mükerrer, mükerrer. Sayıdan sonra yalnızca nüsha/sayı(sında), «ile», «'de yayımlan…», kapanış noktalaması, metnin
   // sonu ya da başka bir ibare gelebilir: «Resmî Gazete'de 26/9/2004 tarihli ve 5237 sayılı Kanun» alınmaz.
-  var A_ONCE = new RegExp(A_RG_N + ' *,? *(' + A_TARIH + ')(?:' + A_HG + ')? *(?:tarih(?:li|i|inde)?|gun(?:lu|unde)?)\\b *,? *(?:ve +)?(' + A_SAYI + ')(?: *\\(? *(' + A_MUK + ') *\\)?)? *' +
+  var A_ONCE = new RegExp(A_RG_N + '(?: *,)? *(' + A_TARIH + ')(?:' + A_HG + ')? *(?:tarih(?:li|i|inde)?|gun(?:lu|unde)?)\\b(?: *,)? *(?:ve +)?(' + A_SAYI + ')(?: *\\(? *(' + A_MUK + ') *\\)?)? *' +
     "sayi(?:li)?\\b(?: *\\(? *(" + A_MUK + ") *\\)?)?(?= *(?:nusha|sayisi|sayid[ae]\\b|ile\\b|' *d[ae] +yayimlan|[.;!?)\\]»\"”]|$)| *" + A_RG + ')', 'g');
   // sayı önce, düzyazı: «25611 sayılı ve 12.10.2004 tarihli Resmî Gazete» → sayı, mükerrer, tarih, gün adı, mükerrer, mükerrer, mükerrer.
-  // İbare şarttır: «5237 sayılı ve 26.9.2004 tarihli Türk Ceza Kanunu» alınmaz.
-  var A_TERS = new RegExp('(' + A_SAYI + ')(?: *\\(? *(' + A_MUK + ') *\\)?)? *sayili\\b *,? *(?:ve +)?(' + A_TARIH + ')(?:' + A_HG + ')? *' + A_TARIHLI + ' *' +
+  // İbare şarttır: «5237 sayılı ve 26.9.2004 tarihli Türk Ceza Kanunu» alınmaz. Numaradan önce «.», «/» ya da «-» olamaz (sorgulu()
+  // denetler): «2004/7831 sayılı ve 12.10.2004 tarihli Resmî Gazete'de yayımlanan Karar»daki 7831 bir karar numarasının parçasıdır.
+  var A_TERS = new RegExp('(' + A_SAYI + ')(?: *\\(? *(' + A_MUK + ') *\\)?)? *sayili\\b(?: *,)? *(?:ve +)?(' + A_TARIH + ')(?:' + A_HG + ')? *' + A_TARIHLI + ' *' +
     '(?:\\(? *(' + A_MUK + ') *\\)? *)?' + A_RG + '(?: *\\( *(' + A_MUK + ') *\\)| *[-–—] *(' + A_MUK + '))?', 'g');
   // sayı önce, künye: «RG 25611 / 12.10.2004», «R.G. 25611/12.10.2004», «RG 25611, 12.10.2004», «Resmî Gazete, Sayı: 25611, Tarih: 12.10.2004»
   // → sayı, M<k>, mükerrer, tarih, M<k>, mükerrer. Etiketsiz numara en az üç hanedir (ya da binlik ayırıcılıdır): «Resmî Gazete'de 3,
-  // 12.10.2004 …» atıf değildir. Sayıyla tarih arasında bir ayırıcı ya da «Tarih:» etiketi olmalıdır. Tarihten sonra «tarihli ve 5237
-  // sayılı …» gelirse tarih başka bir mevzuatındır, atıf alınmaz.
-  var A_NO = new RegExp(A_RG_N + ' *[:,]? *(?:\\( *)?(?:(?:sayisi|sayi|no) *\\.? *:? *|(?=\\d{3}|[1-9]\\d?\\.\\d{3}))(' + A_SAYI + ')' +
-    '(?: *-? *m *([1-9])\\b| *\\(? *(' + A_MUK + ') *\\)?)?(?: *[,/;-] *(?:(?:tarihi?|\\bt\\b) *\\.? *:? *)?| *(?:tarihi?|\\bt\\b) *\\.? *:? *)' +
-    '(' + A_TARIH + ')(?! *tarih(?:li|i)?\\b *,? *(?:ve +)?\\d)(?: *-? *m *([1-9])\\b| *\\(? *(' + A_MUK + ') *\\)?)?', 'g');
+  // 12.10.2004 …» atıf değildir. Sayıyla tarih arasında bir ayırıcı ya da «Tarih:» etiketi olmalıdır. Tarihten sonra ([gün adı]
+  // «tarihli», «tarihinde», «günlü», «gün» …) bir tarih sözü gelirse tarih atfın değil cümlenin ya da başka bir mevzuatındır («RG 25611,
+  // 26.9.2004 günlü ve 5237 sayılı Kanun», «RG. 2004, 12.10.2004 tarihinde yürürlüğe girdi»): atıf alınmaz.
+  var A_NO = new RegExp(A_RG_N + ' *[:,]? *(?:\\( *)?(?:(?:sayisi|sayi|no) *(?:\\. *)?(?:: *)?|(?=\\d{3}|[1-9]\\d?\\.\\d{3}))(' + A_SAYI + ')' +
+    '(?: *-? *m *([1-9])\\b| *\\(? *(' + A_MUK + ') *\\)?)?(?: *[,/;-] *(?:(?:tarihi?|\\bt\\b) *(?:\\. *)?(?:: *)?)?| *(?:tarihi?|\\bt\\b) *(?:\\. *)?(?:: *)?)' +
+    '(' + A_TARIH + ')(?!(?:' + A_HG_K + ')? *(?:tarih|gun)[a-z]*\\b)(?: *-? *m *([1-9])\\b| *\\(? *(' + A_MUK + ') *\\)?)?', 'g');
   var A_KAPA = / *\)/y;
   function tarihParcalari(t) {
     var m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/) || t.match(/^(\d{1,2}) *[.\/-] *(\d{1,2}) *[.\/-] *(\d{4}|\d{2})$/);
@@ -402,12 +406,14 @@
     var s = String(metin), f = '', ix = [], i, j, m, out = [];
     for (i = 0; i < s.length; i++) { var k = harfKatla(s.charAt(i)); for (j = 0; j < k.length; j++) { f += k.charAt(j); ix.push(i); } }
     var bul = [];
-    // [desen, tarih, sayı, mükerrer grupları, M<k> grupları, «S» etiketi grubu (varsa 1. grup ibareden etikete kadarki kısımdır), gün adı grubu]
+    // [desen, tarih, sayı, mükerrer grupları, M<k> grupları, «S» etiketi grubu (varsa 1. grup ibareden etikete kadarki kısımdır), gün adı grubu,
+    //  numaradan önce «.», «/», «-» olamaz]
     [[A_DUZ, 1, 3, [4, 5, 6, 7], [], 0, 2], [A_KUNYE, 2, 4, [6], [5], 3, 0], [A_ONCE, 1, 3, [4, 5], [], 0, 2],
-      [A_TERS, 3, 1, [2, 5, 6, 7], [], 0, 4], [A_NO, 4, 1, [3, 6], [2, 5], 0, 0]].forEach(function (d) {
+      [A_TERS, 3, 1, [2, 5, 6, 7], [], 0, 4, true], [A_NO, 4, 1, [3, 6], [2, 5], 0, 0]].forEach(function (d) {
       d[0].lastIndex = 0;
       while ((m = d[0].exec(f))) {
         if (d[5] && m[d[5]] && s.charAt(ix[m.index + m[1].length]) !== 'S') continue;   // küçük «s.» sayfadır, sayı değil
+        if (d[7] && m.index && /[.\/-]/.test(f.charAt(m.index - 1))) continue;   // «2004/7831 sayılı»: numara başka bir numaranın parçası
         var muk = '', mk = '';
         d[3].forEach(function (g) { if (!muk && m[g]) muk = m[g]; });
         d[4].forEach(function (g) { if (!mk && m[g]) mk = m[g]; });

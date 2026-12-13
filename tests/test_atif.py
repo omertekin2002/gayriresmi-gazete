@@ -114,6 +114,11 @@ EK_METINLER = [
     'RG. 2004 yılında, 12.10.2004', 'RG 2004/25611', 'RG 25611 12.10.2004', 'RG 25611 T. 12.10.2004', 'RG 25611, 26.9.2004 tarihli ve 5237 sayılı Kanun',
     '30473 (2. Mükerrer) sayılı ve 09.07.2018 tarihli Resmî Gazete', '25611 sayılı ve 12 Ekim 2004 Salı günlü RG', '25.611 sayılı ve 12.10.04 tarihli RG',
     '5237 sayılı ve 26.9.2004 tarihli Kanun', '(RG 25611/12.10.2004)', 'Resmî Gazete (25611 / 12.10.2004 (Mükerrer))', '😀 RG 25611/12.10.2004',
+    # #35 incelemesi: numara başka bir numaranın parçası, tarihten sonra tarih sözü, uzun boşluk dizileri
+    '2004/7831 sayılı ve 12.10.2004 tarihli Resmî Gazete', 'Esas: 2004-7831 sayılı ve 12.10.2004 tarihli RG', 'No.7831 sayılı ve 12.10.2004 tarihli RG',
+    'RG 25611, 26.9.2004 gün ve 5237 sayılı Kanun', 'RG 25611, 26.9.2004 Pazar, tarihli ve 5237 sayılı Kanun', 'RG 25611 / 12.10.2004 günü yayımlandı',
+    'RG 25611 / 12.10.2004 Salı', 'RG Sayı . : 25611 Tarih . : 12.10.2004', 'RG' + ' ' * 300 + '12.10.2004' + ' ' * 300 + 'x',
+    '25611 sayılı' + ' ' * 300 + 've' + ' ' * 300 + '12.10.2004' + ' ' * 300 + 'x', 'RG ' + '25611,' + ' ' * 300 + '12.10.2004' + ' ' * 300 + 'tarihx',
 ]
 # issue #27: denetim_csv()/denetimCsv() için elle kurulmuş denetim sonuçları. ayikla() bunları üretemez (alıntı hep bir tarih ya da
 # ibareyle başlar; «"», satır sonu ya da formül işareti taşımaz); tırnaklama ve formül koruması yine de iki dilde aynı sınanır.
@@ -512,6 +517,17 @@ class Beklentiler(Ortak):
                     self.assertEqual(o['metin'][d['bas']:d['son']], d['metin'])
                     if d['kopya']:
                         self.assertEqual(d['sonuc'], 'uyusur')
+
+    def test_ayikla_uzun_bosluk(self):
+        # #35 incelemesi: gün adı ve sayı önce desenleri uzun boşluk dizilerinde geri izlemeyle yavaşlamaz (« *,? *» yerine «(?: *,)? *»)
+        import time
+        b = ' ' * 1200
+        for metin in ('RG' + b + '12.10.2004' + b + 'x', '25611 sayılı' + b + 've' + b + '12.10.2004' + b + 'x',
+                      '12.10.2004' + b + 'Salı' + b + 'x', 'RG 25611,' + b + '12.10.2004' + b + 'Salı' + b + 'tarihli'):
+            with self.subTest(metin=metin[:20]):
+                t = time.monotonic()
+                self.assertEqual(self.R.ayikla(metin), [])
+                self.assertLess(time.monotonic() - t, 2.0)
 
     def test_ayikla(self):
         # issue #16: kanun atfı değil, yalnızca Resmî Gazete ibaresine bağlı tarih + sayı
