@@ -145,9 +145,28 @@ Numaranın yayım yılı atıftaki yılsa kart nötrdür ve yılın uyuştuğunu
 numaranın gerçek tarihini ve atıftaki yılı verir, yılın bir sayı numarası olarak okunuşunu yalnızca ikincil bir satırda anar.
 Sonuç hiçbir zaman yıl numaralı sayı değildir. Künyede numaradan sonra «sayılı», «numara», «kanun», «madde» gelirse numara
 bir mevzuatındır: «2004/7831 sayılı Bakanlar Kurulu Kararı» (ibareli de ibaresiz de) alınmaz.
+Yalnız tarihle yapılan atıflar (issue #39: «12.10.2004 tarihli Resmî Gazete'de», «6 Nisan 2011 tarihinde Resmi Gazete'de»,
+«12.10.2004 günü Resmî Gazete'de», «Resmî Gazete'nin 12.10.2004 tarihli sayısında», «RG 12.10.2004», «Resmî Gazete'de 12.10.2004
+tarihinde yayımlanan») tarih
+ibareye bitişikse bulunur ve tarih olarak yazılır (`12.10.2004`; arama kutusunun okuduğu bütün tarih yazımları: ay adı, Rumi
+yıl, iki haneli yıl). Numaralı atıf önce gelir: ona değen bir yalnız tarih eşleşmesi alınmaz, atıf bölünmez. Tarih bir
+mevzuatınsa alınmaz: ibaresiz tarih («26.09.2004 tarihli ve 5237 sayılı Türk Ceza Kanunu», «Kabul Tarihi: 26.09.2004»),
+ibareden sonra «tarihli ve 5237 sayılı Kanun» gelen tarih, «2004/7831 sayılı ve 12.10.2004 tarihli …» gibi bir numaraya «ve» ile
+bağlanan tarih. Ardından mükerrer («Mükerrer», «M1») ya da bir numara gelen tarih de alınmaz; künyede her numara («RG
+12.10.2004 (25999)», «… — 25999»), düzyazıda etiketli, ayraçlı ya da «sayılı» numara («Sayı: N», «(N)», «N sayılı», «N. sayısı»).
+Numarası denetlenmeyen bir atfa «yalnız tarih» denmez; o atıf ya bir numaralı biçimin işidir ya da işaretlenmeden kalır.
+«… sayısında», «… tarihinde yayımlanan» sözünün hemen ardından gelen «5237 sayılı Kanun» ise yayımlanan mevzuatındır, atfı
+engellemez. Aynı ibareye iki tarih bağlanırsa ibare önce gelen eşleşme kazanır: «26.09.2004 tarihli, Resmî Gazete'de 12.10.2004
+tarihinde yayımlanan» → 12.10.2004. Sonucu kendine özgüdür, çünkü tarihle karşılaştırılacak bir numara yoktur: o gün
+yayın varsa «yalnız tarih» (→; nötr, ✓ değil), yayım yoksa «uyuşmuyor», tarih listenin sonundan sonra ya da 7 Şubat 1921'den
+önceyse «çözülemedi», tarih geçersizse («31.02.2004») «uyuşmuyor». Kart arama kutusunun tarih kartıdır (o günün sayısı ve
+mükerrerleri, yayım yoksa komşu sayılar). Atıf önerisi yalnızca o gün tek bir yayın varsa verilir (`12.10.2004 tarihli ve 25611
+sayılı Resmî Gazete`; yalnız mükerrer yayımlanan günde mükerreriyle); mükerrer de yayımlanmışsa hangi yayının kastedildiği
+belirsizdir, öneri boş kalır. İki haneli yılın iki okuması da kapsamdaysa ve sonuçları farklıysa sonuç «çözülemedi», yıl
+yazıldığı gibi kalır.
 Bir atıf ayraç açtıysa («Resmî Gazete (12.10.2004, 25611)») alıntı kapanış ayracını da alır; atıftan önce açılmış ayraç alınmaz.
 Listenin üstünde yapıştırılan metnin kendisi gösterilir (`isaretle()`): bulunan her atıf, sonucuna göre işaretlenir (çizgi
-biçimi düz / dalgalı / noktalı ve ✓ ✕ ? simgesi; ekran okuyucuya sonuç yazıyla) ve listedeki satırına bağlanır (`#isaret-n` ↔
+biçimi düz / dalgalı / kesik / noktalı ve ✓ ✕ → ? simgesi; ekran okuyucuya sonuç yazıyla) ve listedeki satırına bağlanır (`#isaret-n` ↔
 `#atif-n`; adrese yalnızca bu çapa girer). Metindeki her parça kaçırılır, metin HTML olarak yorumlanmaz; satır sonları ve
 boşluklar korunur. Okur böylece işaretlenmemiş bir atfı görüp Ara sayfasında tek başına arayabilir. Örnekler
 `site/sinama/metin_ornekleri.json` (isteğe bağlı `alinti`: beklenen alıntılar); derleme kapısı (`js_sinamalari`, işaretli
@@ -156,7 +175,8 @@ metin için `isaret_denetimi`) ve `tests/test_atif.py` ikisini de sınar. Sayfa 
 **CSV olarak indir** (issue #27): en az bir atıf bulunduysa sayım satırının yanında «CSV olarak indir» düğmesi çıkar. Dosya
 (`atif-denetimi.csv`) tarayıcıda `bul.js` `denetimCsv()` ile üretilir ve bir `Blob` olarak indirilir; hiçbir istek
 gönderilmez, metin yine tarayıcıdan çıkmaz. Kolonlar: `sira`, `alinti` (boşlukları tekleştirilmiş alıntı), `atif`, `sonuc`
-(uyuşuyor / uyuşmuyor / çözülemedi), `atif_onerisi` (yalnızca uyuşan atıfta), `baglanti` (kartın ilk bağlantısı, tam adres).
+(uyuşuyor / uyuşmuyor / yalnız tarih / çözülemedi; «yalnız tarih» issue #39 ile eklendi, kolonlar aynı), `atif_onerisi`
+(uyuşan atıfta; yalnız tarih atfında o gün tek yayın varsa), `baglanti` (kartın ilk bağlantısı, tam adres).
 Virgülle ayrılır; virgül, «"», CR ya da LF içeren hücre tırnak içine alınır ve «"» ikilenir; satır sonları `\n`, sonda bir
 satır sonu. «=», «+», «-», «@», sekme ya da CR ile başlayan hücrenin başına «'» eklenir (yapıştırılan metin tabloya formül
 sokamaz). İndirilen dosya Excel Türkçe harfleri doğru göstersin diye UTF-8 BOM ile başlar; geri kalanı
