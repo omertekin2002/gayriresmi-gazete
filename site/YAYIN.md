@@ -134,7 +134,17 @@ yazılır; hiçbir okuma uyuşmazsa yıl yazıldığı gibi kalır. Arama kutusu
 zaman sayı numarası sayılmaz, kart yılın nasıl okunduğunu söyler, numara yoksa ve iki okuma da kapsamdaysa ikisini de
 gösterir; hiçbir okuma uyuşmazsa numaranın kendi tarihine yakın okumayla karşılaştırır ve denenen okumaları yazar. Atıf bulunamazsa sayfa
 tanınan biçimleri listedeki gerçek bir sayıyla gösterir (`site_uret.py` `denetle_bicimleri()`). Her satır ilk yanıt kartının sınıfını (✓ uyuşuyor, ✕ uyuşmuyor)
-gösterir; tarihi de sayısı da listenin sonrasında kalan ya da istediği mükerrer listede bulunmayan atıf «çözülemedi» sayılır.
+gösterir; ilk kartı nötr olan atıf «çözülemedi» sayılır: tarihi de sayısı da listenin sonrasında kalan, istediği mükerrer
+listede bulunmayan ya da yalnızca yılı uyuşan yıl/sayı atfı. Issue #37 ile: tarih ile asıl sayı uyuşup atıftaki mükerrer listede
+yoksa arama kutusunun kartı da ✓ değil nötrdür; asıl sayının sayfasını açar ve listenin mükerrer kapsamını tek cümlede söyler
+(2000 öncesinde arşive yüklenmemiş bir mükerrer listede de yoktur, EKSIKLER.md §2), iki yüzey aynı sonucu verir. Yıl/sayı
+atıfları («RG 2004/25611», «R.G. 2004/25611 M1», ters sırada «RG 25611/2004», sayı önce «2004/25611 sayılı Resmî Gazete»)
+ibare varsa bulunur ve `yıl/sayı` biçiminde yazılır: dört haneli, binlik ayırıcısız ve listenin kapsamındaki numara yıldır,
+öteki yan sayı numarasıdır (yıldan sonra en az iki, yıldan önce en az üç hane; «30473/2» mükerrer, «12/2004» ay olarak kalır).
+Numaranın yayım yılı atıftaki yılsa kart nötrdür ve yılın uyuştuğunu söyler (gün ve ay olmadığından ✓ değildir); değilse ✕ kartı
+numaranın gerçek tarihini ve atıftaki yılı verir, yılın bir sayı numarası olarak okunuşunu yalnızca ikincil bir satırda anar.
+Sonuç hiçbir zaman yıl numaralı sayı değildir. Künyede numaradan sonra «sayılı», «numara», «kanun», «madde» gelirse numara
+bir mevzuatındır: «2004/7831 sayılı Bakanlar Kurulu Kararı» (ibareli de ibaresiz de) alınmaz.
 Bir atıf ayraç açtıysa («Resmî Gazete (12.10.2004, 25611)») alıntı kapanış ayracını da alır; atıftan önce açılmış ayraç alınmaz.
 Listenin üstünde yapıştırılan metnin kendisi gösterilir (`isaretle()`): bulunan her atıf, sonucuna göre işaretlenir (çizgi
 biçimi düz / dalgalı / noktalı ve ✓ ✕ ? simgesi; ekran okuyucuya sonuç yazıyla) ve listedeki satırına bağlanır (`#isaret-n` ↔
