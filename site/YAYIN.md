@@ -120,7 +120,14 @@ bir isteğe yazılmaz (sayfa bunu da söyler). Çıkarıcı `site/varliklar/bul.
 «Yayımlandığı R.Gazete : Tarih : 12/10/2004 Sayı : 25611»), ibare önce gelen düzyazıda «Resmî Gazete'nin <tarih>
 tarih(li) ve <sayı> sayı(lı) nüshasında». «S.» yalnızca büyük harfle «sayı» okunur; küçük «s.» sayfadır. İbare önce gelen
 düzyazıda sayıdan sonra yalnızca «nüsha…», «sayısında», «ile», «'de yayımlanan», kapanış noktalaması, metnin sonu ya da başka
-bir ibare gelebilir. Böylece «… tarihli ve 5237 sayılı Kanun» gibi kanun ve karar atıfları alınmaz. Tarihin yılı iki
+bir ibare gelebilir. Böylece «… tarihli ve 5237 sayılı Kanun» gibi kanun ve karar atıfları alınmaz. Issue #35 ile: künyede ve
+ibare önce gelen düzyazıda ibare noktalı da olabilir («RG. 12.10.2004/25611», «Rg.12.10.2004/25611»; düzyazının sonundaki
+«… sayılı RG.» noktası cümlenindir, alıntıya girmez); düzyazıda tarihten sonra gün adı («12 Ekim 2004 Salı tarihli») ve
+«tarihli» yerine «gün», «günlü» gelebilir; sayı önce de yazılabilir: «<sayı> sayılı ve <tarih> tarihli Resmî Gazete» ve
+künyede «RG <sayı> [/,-] <tarih>», «Resmî Gazete, Sayı: <sayı>, Tarih: <tarih>». Sayı önce gelen künyede etiketsiz numara en
+az üç hanedir (ya da binlik ayırıcılıdır), sayı ile tarih arasında bir ayırıcı ya da «Tarih:» etiketi olmalıdır ve tarihten
+sonra «tarihli ve <numara> sayılı …» gelirse tarih başka bir mevzuatındır, atıf alınmaz. Gün adı tarihe uymazsa atıf yine
+uyuşur sayılır, ama kart (arama kutusundaki gibi) «Yazdığınız gün adı (…) bu tarihle uyuşmuyor.» notunu verir. Tarihin yılı iki
 haneli de olabilir («RG 09.11.82/17863», issue #29): yıl, listenin kapsamındaki (ilk sayının yılından son sayının yılına)
 okumalara açılır (82 → 1982, 04 → 2004; 21 → 1921 ya da 2021), numarayla uyuşan okuma seçilir ve atıf dört haneli yılla
 yazılır; hiçbir okuma uyuşmazsa yıl yazıldığı gibi kalır. Arama kutusu (`cozumle()`) aynı kuralla okur: gün ya da ay hiçbir

@@ -104,6 +104,16 @@ EK_METINLER = [
     # #34 incelemesi
     'RG 19.09.1923/25 102. sayfa', 'RG: 19.09.1923, 25 611 sayılı Kanun', 'RG: 19.09.1923, 25.611 sayılı Kanun',
     'RG 12.10.2004/25.611 sayılı Kanun', 'RG 01/05/ 27 588 sayılı Kanun', 'RG 12.10.2004/25\x01611', 'RG 12.10.2004/25\x02611',
+    # issue #35: noktalı ibare, gün adı, sayı önce
+    'RG. 12.10.2004, S. 25611', 'RG.: 12.10.2004/25611', 'Rg.\n12.10.2004\n25611', 'RG. Tarih: 12.10.2004 Sayı: 25611', 'Bu sayılı RG.',
+    '12.10.2004 gün ve 25611 sayılı Resmî Gazete', "Resmî Gazete'nin 12 Ekim 2004 Salı günlü ve 25611 sayılı nüshasında",
+    'RG. 12 Ekim 2004 PAZARTESİ tarihli ve 25611 sayılı', '12.10.2004, Salı, tarihli ve 25611 (Mükerrer) sayılı Resmî Gazete',
+    '12.10.04 Pazartesi tarihli ve 25611 sayılı RG', '1 Mayıs 1927 Cuma tarihli ve 588 sayılı Mükerrer Resmî Gazete',
+    'RG 30473 M2 / 09.07.2018', 'RG 30473 (2. Mükerrer), 09.07.2018', 'Resmî Gazete Sayısı: 30473 Tarihi: 09.07.2018 2. Mükerrer',
+    'RG 25611/12.10.2004 M1', 'RG 25.611/12.10.04', 'RG 25 611/12.10.2004', 'RG No: 76, 11.10.1340', 'RG 76, 11.10.1340', 'RG 3, 12.10.2004',
+    'RG. 2004 yılında, 12.10.2004', 'RG 2004/25611', 'RG 25611 12.10.2004', 'RG 25611 T. 12.10.2004', 'RG 25611, 26.9.2004 tarihli ve 5237 sayılı Kanun',
+    '30473 (2. Mükerrer) sayılı ve 09.07.2018 tarihli Resmî Gazete', '25611 sayılı ve 12 Ekim 2004 Salı günlü RG', '25.611 sayılı ve 12.10.04 tarihli RG',
+    '5237 sayılı ve 26.9.2004 tarihli Kanun', '(RG 25611/12.10.2004)', 'Resmî Gazete (25611 / 12.10.2004 (Mükerrer))', '😀 RG 25611/12.10.2004',
 ]
 # issue #27: denetim_csv()/denetimCsv() için elle kurulmuş denetim sonuçları. ayikla() bunları üretemez (alıntı hep bir tarih ya da
 # ibareyle başlar; «"», satır sonu ya da formül işareti taşımaz); tırnaklama ve formül koruması yine de iki dilde aynı sınanır.
@@ -494,6 +504,8 @@ class Beklentiler(Ortak):
                 metin = '\n'.join(x for d in ds for x in d['kart']['satirlar'] + [e for e, _ in d['kart']['baglantilar']])
                 for parca in o.get('icerir', []):
                     self.assertIn(parca, metin)
+                for parca in o.get('icermez', []):
+                    self.assertNotIn(parca, metin)
                 if 'alinti' in o:
                     self.assertEqual([d['metin'] for d in ds], o['alinti'])
                 for d in ds:
