@@ -179,13 +179,14 @@ class Cozumleyici:
                           + r') *\)?)? *sayi(?:li)?\b(?: *\(? *(' + _A_MUK + r') *\)?)?'
                           r"(?= *(?:nusha|sayisi|sayid[ae]\b|ile\b|' *d[ae] +yayimlan|[.;!?)\]»\"”]|\Z)| *" + _A_RG + ')')
         # cozumle(): «[<tarih> tarihli ve] 5237 sayılı [Türk Ceza] Kanunu», «2004/7 sayılı Genelge» → 1. grup önceki karakter (tarihin
-        # yılı ya da «RG tarih/sayı» numarası mevzuat numarası sayılmasın diye rakam, harf, «.», «/», «-» olamaz), 2. grup mevzuatın numarası
-        self.r_mevzuat_no = _re(r'(^|[^\w./-])(?:(?:' + tarih + r') *tarih(?:li|i)?\b *,? *(?:ve +)?)?((?:\d{4} */ *)?\d+) *sayili +(?:(?!resmi\b|rg\b|gazete)[a-z]+ +){0,6}?'
+        # yılı ya da «RG tarih/sayı» numarası mevzuat numarası sayılmasın diye rakam, harf, «.», «/», «-» ya da binlik işareti U+0001
+        # olamaz: «RG 12.10.2004/25.611 sayılı Kanun»daki 611 mevzuat numarası değildir), 2. grup mevzuatın numarası
+        self.r_mevzuat_no = _re(r'(^|[^\w./\x01-])(?:(?:' + tarih + r') *tarih(?:li|i)?\b *,? *(?:ve +)?)?((?:(?:\d{4}|[1-9]\x01\d{3}) */ *)?(?:' + _M_GRUP + r'|\d+)) *sayili +(?:(?!resmi\b|rg\b|gazete)[a-z]+ +){0,6}?'
                                 r'(?:kanun|khk|cbk|bkk|karar|yonetmeli[gk]|teblig|genelge)[a-z]*\b')
         # cozumle(): etiketi önce gelen mevzuat numarası («Kanun Numarası : 5237», «KHK No: 375», «Karar Sayısı : 2004/7»; bul.js
         # MEVZUAT_ETIKET), kanunun kabul tarihi (KABUL_TARIHI) ve Düstur'un tertip/cilt numaraları (DUSTUR) sorgudan çıkarılır
         self.r_mevzuat_etiket = _re(r'\b(?:kanun|khk|kararname|cbk|karar|bkk|yonetmeli[gk]|teblig|genelge)(?:u|si|i)? +(?:numarasi|no|sayisi)\b *\.? *:? *'
-                                    r'((?:\d{4} */ *)?\d+)(?!\d| *[./-] *\d| *(?:\. *)?(?:' + ay_re + '))')
+                                    r'((?:(?:\d{4}|[1-9]\x01\d{3}) */ *)?(?:' + _M_GRUP + r'|\d+))(?!\d|\x01| *[./-] *\d| *(?:\. *)?(?:' + ay_re + '))')
         self.r_kabul_tarihi = _re(r'kabul +tarihi *:? *(?:' + tarih + ')')
         self.r_tarih_ay_tam = _re(r'^(\d{1,2}) *(?:\. *)?(' + ay_re + r')[a-z]* *,? *(\d{4})\Z')
 
@@ -265,6 +266,11 @@ class Cozumleyici:
             return f"{s['kisa']} yılı {y} olarak okundu; {d[0]} okuması {s['n']} sayısıyla uyuşmuyor."
         return f"{s['kisa']} yılı {y} olarak okundu; {d[0]} olarak da okunabilir."
 
+    @staticmethod
+    def grup_not(s):
+        """Binlik ayırıcıyla yazılmış numaranın nasıl okunduğunu söyleyen not («25.611 numarası 25611 olarak okundu.»)."""
+        return f"{s['grup']} numarası {s['n']} olarak okundu." if s and s.get('grup') else ''
+
     def muk_ad(self, t, k):
         if self.V['kural'] == 'baskiyi_izle' and t is not None and t < self.V['gb'] and k == 1:
             return 'Mükerrer'
@@ -273,7 +279,7 @@ class Cozumleyici:
     # ------------------------------------------------------------------- ayrıştırıcı (bul.js cozumle())
     def cozumle(self, ham):
         V = self.V
-        q, s = katla(ham), {'ham': ham}
+        q, s = katla(grup_isaretle(ham)), {'ham': ham}
         if not q:
             return s
         if _MEVZUAT.search(q):
@@ -282,15 +288,16 @@ class Cozumleyici:
             s['son'] = True
             return s
 
-        # «5237 sayılı Kanun» numarası ve ona ait tarih Resmî Gazete'nin sayısı ya da tarihi değildir: sorgudan çıkarılır
+        # «5237 sayılı Kanun» numarası ve ona ait tarih Resmî Gazete'nin sayısı ya da tarihi değildir: sorgudan çıkarılır; numara
+        # binlik ayırıcıyla da yazılabilir («5.237 sayılı Kanun» → 5237)
         def mevzuat_no(m):
             if 'mevzuatNo' not in s:
-                s['mevzuat'], s['mevzuatNo'] = True, m[2].replace(' ', '')
+                s['mevzuat'], s['mevzuatNo'] = True, _MEVZUAT_AYIRICI.sub('', m[2])
             return m[1] + ' '
 
         def mevzuat_etiket(m):
             if 'mevzuatNo' not in s:
-                s['mevzuat'], s['mevzuatNo'] = True, m[1].replace(' ', '')
+                s['mevzuat'], s['mevzuatNo'] = True, _MEVZUAT_AYIRICI.sub('', m[1])
             return ' '
 
         def kanun_bilgisi(m):   # kabul tarihi, Düstur tertip/cilt: kanunun bilgisi, Resmî Gazete'nin değil
@@ -325,6 +332,19 @@ class Cozumleyici:
                             alt = [int(m[5]), int(m[2]), int(m[4])]
         if m and t:
             kalan = q.replace(m[0], m[1] + ' ' if kisa is not None else ' ', 1)
+        # işaretli binlik grupları tarih ayrıldıktan sonra, kalan kısımda birleştirilir; ilk: her numaranın kalan kısımdaki ilk yazılışı
+        # (gruplu yazıldıysa «25.611», düz yazıldıysa ''): not, seçilen numaranın kendi yazılışına bağlıdır
+        yazilis, kayma = {}, [0]
+
+        def birlestir(g):
+            yazilis[g.start() - kayma[0]] = g[1] + '.' + g[2]
+            kayma[0] += 1
+            return g[1] + g[2]
+
+        kalan = _ISARET.sub(' ', _ISARETLI.sub(birlestir, kalan))
+        ilk = {}
+        for x in _RAKAM.finditer(kalan):
+            ilk.setdefault(int(x[0]), yazilis.get(x.start(), ''))
         rumi = V['rumi']
         if t:
             if kisa is not None:
@@ -382,6 +402,8 @@ class Cozumleyici:
         sayilar = [x for x in map(int, _RAKAM.findall(kalan)) if 0 < x < 1e6]
         if sayilar:
             s['n'] = sayilar[0]
+            if ilk.get(s['n']):
+                s['grup'] = ilk[s['n']]
         if len(sayilar) > 1 and not t:
             s['fazla'] = sayilar[1:]
         if s.get('adaylar') and s.get('n'):
@@ -395,10 +417,11 @@ class Cozumleyici:
         return s
 
     # ------------------------------------------------------------------- yanıt kartları
-    def sayi_karti(self, n, k=0, ust=None):
+    def sayi_karti(self, n, k=0, ust=None, gn=''):
+        """gn: numaranın nasıl okunduğunu söyleyen not (grup_not()), kartın sonunda."""
         b = self.sayi_tarihi(n)
         if not b:
-            return self.sonraki_karti(n)
+            return self.sonraki_karti(n, gn)
         notlar = []
         if k and k > b['muk']:
             notlar.append('Bu numaranın ' + (f"{b['muk']} mükerreri var; {k}. mükerrer listede yok." if b['muk'] else 'mükerreri yok.'))
@@ -407,16 +430,19 @@ class Cozumleyici:
         t = mt or b['tarih']
         if mt:
             notlar.append(f"Asıl sayı {n} başka bir günde yayımlandı: {gunlu(b['tarih'])}.")
+        if gn:
+            notlar.append(gn)
         ad = self.muk_ad(t, hedef) if hedef else None
         satirlar = ([ust] if ust else []) + [f'Sayı {n}' + (f' · {ad}' if ad else '') + f' · {gunlu(t)}', aile_metni(n, b['muk'])]
         return _kart('sayi', '', satirlar + notlar, [[f'{n}' + (f' {ad}' if ad else '') + ' sayfasını aç', self.sayi_url(n, hedef)]],
                      notlar, sayi=n, mukerrer=hedef, mukerrer_adi=ad, tarih=t)
 
-    def sonraki_karti(self, n):
+    def sonraki_karti(self, n, gn=''):
         son = self.V['son']
         return _kart('sayi', '', [f'Sayı {n} henüz listede yok.',
-                                  f"Listedeki son sayı {son['sayi']} ({nokta(son['tarih'])}). Daha yeni sayılar için resmî siteye bakın."],
-                     [['Listedeki son sayı', self.sayi_url(son['sayi'])], ['resmigazete.gov.tr', RESMI]])
+                                  f"Listedeki son sayı {son['sayi']} ({nokta(son['tarih'])}). Daha yeni sayılar için resmî siteye bakın."]
+                     + ([gn] if gn else []),
+                     [['Listedeki son sayı', self.sayi_url(son['sayi'])], ['resmigazete.gov.tr', RESMI]], [gn])
 
     def tarih_karti(self, t, s=None):
         b, V = self.gun_bilgisi(t), self.V
@@ -458,7 +484,7 @@ class Cozumleyici:
 
     def eslesme_karti(self, t, n, s):
         b, nb, k = self.gun_bilgisi(t), self.sayi_tarihi(n), s.get('k')
-        not_, kn = '', self.kisa_not(s, t)
+        not_, kn, gn = '', self.kisa_not(s, t), self.grup_not(s)
         # yalnız mükerrer yayımlanan gün (istisna): atıftaki numara o günün mükerrerlerinden biriyse uyuşur
         if b['tur'] == 'istisna' and nb:
             bu = [p for p in b['liste'] if p[0] == n and p[1]]
@@ -473,7 +499,7 @@ class Cozumleyici:
                     not_ = f'Sıra yazılmamış; bu tarihte bu numaranın {len(bu)} mükerreri var, ilki açılıyor.'
             if sec:
                 ad = self.muk_ad(t, sec)
-                notlar = [f"Asıl sayı {n} başka bir günde yayımlandı: {gunlu(nb['tarih'])}.", not_, kn]
+                notlar = [f"Asıl sayı {n} başka bir günde yayımlandı: {gunlu(nb['tarih'])}.", not_, kn, gn]
                 return _kart('eslesme', 'uyusur', ['✓ Tarih ile sayı uyuşuyor', f'Sayı {n} · {ad} · {gunlu(t)}', aile_metni(n, nb['muk'])]
                              + [x for x in notlar if x], [[f'{n} {ad} sayfasını aç', self.sayi_url(n, sec)]], notlar,
                              sayi=n, mukerrer=sec, mukerrer_adi=ad, tarih=t)
@@ -492,8 +518,8 @@ class Cozumleyici:
                 h = k if k and k <= b['muk'] else 0
                 ad = self.muk_ad(t, h) if h else None
                 return _kart('eslesme', 'uyusur', ['✓ Tarih ile sayı uyuşuyor', f'Sayı {n}' + (f' · {ad}' if ad else '') + f' · {gunlu(t)}',
-                                                   aile_metni(n, b['muk'])] + [x for x in (not_, kn) if x],
-                             [[f'{n}' + (f' {ad}' if ad else '') + ' sayfasını aç', self.sayi_url(n, h)]], [not_, kn],
+                                                   aile_metni(n, b['muk'])] + [x for x in (not_, kn, gn) if x],
+                             [[f'{n}' + (f' {ad}' if ad else '') + ' sayfasını aç', self.sayi_url(n, h)]], [not_, kn, gn],
                              sayi=n, mukerrer=h, mukerrer_adi=ad, tarih=t)
         satirlar, eylem, notlar = [], [], []
         mt = self.baska_gun(n, k) if nb and k and k <= nb['muk'] else None
@@ -524,9 +550,10 @@ class Cozumleyici:
             satirlar.append(f"{nokta(t)} tarihinde yalnız {b['liste'][0][0]} numaralı sayının mükerreri yayımlandı.")
         else:
             satirlar.append(f'{nokta(t)} listenin kapsamı dışında.')
-        if kn:
-            satirlar.append(kn)
-            notlar.append(kn)
+        for x in (kn, gn):
+            if x:
+                satirlar.append(x)
+                notlar.append(x)
         # çözülen değerler: atıftaki numaranın kendi yayını (ilk bağlantının açtığı sayfa)
         ek = {}
         if nb:
@@ -572,9 +599,10 @@ class Cozumleyici:
             out.append(self.yil_karti(s['yil']))
         elif s.get('n'):
             ilk, son = int(V['bas'][:4]), int(V['son']['tarih'][:4])
-            if not s.get('k') and ilk <= s['n'] <= son and not s.get('fazla'):
+            # binlik ayırıcıyla yazılan numara («1.982») yıl değildir
+            if not s.get('k') and ilk <= s['n'] <= son and not s.get('fazla') and not s.get('grup'):
                 out.append(self.yil_karti(s['n']))
-            out.append(self.sayi_karti(s['n'], s.get('k')))
+            out.append(self.sayi_karti(s['n'], s.get('k'), None, self.grup_not(s)))
         if s.get('alt') and s['alt'] != s.get('tarih'):
             a = self.tarih_karti(s['alt'], {'kisa': s['kisa']} if 'kisa' in s else None)
             a['alt'] = True
@@ -599,6 +627,11 @@ class Cozumleyici:
     def ayikla(self, metin):
         """Metindeki Resmî Gazete atıfları, metin sırasıyla: [{bas, son, metin, atif}]. bas/son özgün metindeki yerlerdir
         (Python kod noktası sayar, JavaScript UTF-16 birimi: astral karakterli metinlerde yerler farklıdır, alıntı aynıdır)."""
+        return [{k: a[k] for k in ('bas', 'son', 'metin', 'atif')} for a in self.sorgulu(metin)]
+
+    def sorgulu(self, metin):
+        """bul.js sorgulu(): ayikla() ile aynı, ama her atıfta numarası metindeki gibi (binlik ayırıcılı) yazılmış sorgu da var;
+        denetle() kartın notu için bunu çözümler."""
         s, f, ix = str(metin), [], []
         for i, c in enumerate(s):
             for k in harf_katla(c):
@@ -618,17 +651,18 @@ class Cozumleyici:
                 elif muk:
                     muk = 'M' + muk[0] if muk[0] in '0123456789' else 'mükerrer'
                 y, ay, gun = self.tarih_parcalari(m[gt])
+                no = int(_RAKAM_DISI.sub('', m[gs]))   # binlik ayırıcılı numara («25.611») birleştirilir
                 # iki haneli yıl, çözümleyicinin seçtiği dört haneli yıla yazılır; iki okuma da numarayla uyuşmuyorsa yazıldığı gibi kalır
                 if len(y) == 2:
-                    c = self.cozumle(f'{gun:02d}.{ay:02d}.{y}/{int(m[gs])}')
+                    c = self.cozumle(f'{gun:02d}.{ay:02d}.{y}/{no}')
                     if c.get('tarih') and not c.get('denendi'):
                         y = c['tarih'][:4]
                 # ayraç açan atıf kapanış ayracını da alır: «Resmî Gazete (12.10.2004, 25611)»; atıftan önce açılmış ayraç alınmaz
                 uc, ac = m.end(), m[0].count('(') - m[0].count(')')
                 while ac > 0 and (kp := _A_KAPA.match(f, uc)):
                     uc, ac = kp.end(), ac - 1
-                bul.append({'i': m.start(), 'j': uc,
-                            'atif': f'{gun:02d}.{ay:02d}.{y}/{int(m[gs])}' + (f' {muk}' if muk else '')})
+                bul.append({'i': m.start(), 'j': uc, 'atif': f'{gun:02d}.{ay:02d}.{y}/{no}' + (f' {muk}' if muk else ''),
+                            'sorgu': f'{gun:02d}.{ay:02d}.{y}/{m[gs] if "." in m[gs] else no}' + (f' {muk}' if muk else '')})
         bul.sort(key=lambda b: (b['i'], -b['j']))
         out, son = [], -1
         for b in bul:
@@ -636,26 +670,28 @@ class Cozumleyici:
                 continue
             son = b['j']
             bas, bit = ix[b['i']], ix[b['j']] if b['j'] < len(f) else len(s)
-            out.append({'bas': bas, 'son': bit, 'metin': s[bas:bit], 'atif': b['atif']})
+            out.append({'bas': bas, 'son': bit, 'metin': s[bas:bit], 'atif': b['atif'], 'sorgu': b['sorgu']})
         return out
 
     def denetle(self, metin):
         """Her atıf için ilk yanıt kartı ve sonuç: uyusur, uyusmaz ya da cozulemedi (tarih de sayı da listenin sonrasında,
         ya da istenen mükerrer listede yok)."""
         out = []
-        for a in self.ayikla(metin):
-            c = self.cozumle(a['atif'])
-            k = self.yanitlar(a['atif'])[0]
+        for a in self.sorgulu(metin):
+            # kart, numara metindeki gibi yazılmış sorgudan: «25.611» birleşir ve kart bunu söyler (cozumle() ile aynı okuma)
+            q = a.pop('sorgu')
+            c = self.cozumle(q)
+            k = self.yanitlar(q)[0]
             sonuc, kopya = k['sinif'], None
             if c.get('tarih') and c.get('n', 0) > self.V['son']['sayi'] and self.gun_bilgisi(c['tarih'])['tur'] == 'sonra':
-                sonuc, k = 'cozulemedi', self.sonraki_karti(c['n'])
+                sonuc, k = 'cozulemedi', self.sonraki_karti(c['n'], self.grup_not(c))
             elif sonuc not in ('uyusur', 'uyusmaz'):
                 sonuc = 'cozulemedi'
             m = re.search(r'#m(\d+)\Z', k['href'] or '')
             h = int(m[1]) if m else 0
             # istenen mükerrer listede yoksa (kart asıl sayıya dönmüşse) atıf çözülemedi sayılır, nötr sayı kartı gösterilir ve kopya verilmez
             if sonuc == 'uyusur' and c.get('k') and (not h or (not c.get('kSirasiz') and c['k'] != h)):
-                sonuc, k = 'cozulemedi', self.sayi_karti(c['n'], c['k'])
+                sonuc, k = 'cozulemedi', self.sayi_karti(c['n'], c['k'], None, self.grup_not(c))
             if sonuc == 'uyusur':
                 kopya = (f"{nokta(c['tarih'])} tarihli ve {c['n']}" + (f" ({self.muk_ad(c['tarih'], h)})" if h else '')
                          + ' sayılı Resmî Gazete')
@@ -664,7 +700,10 @@ class Cozumleyici:
 
 
 # ayikla(): katlı metinde (harf_katla) sayı, mükerrer işareti ve Resmî Gazete ibaresi
-_A_SAYI = r'\b\d{1,6}(?!\d)'
+# sayı: önce binlik ayırıcılı biçim («25.611»; bul.js A_GRUP, A_SAYI), sonra düz numara; «.rakam» ile süren 1–2 haneli numara
+# ve «.üç hane» ile süren numara alınmaz («25.611.000» 25, «250.000 adet» 250 değildir), «25611.1» 25611'dir
+_A_GRUP = r'[1-9]\d?\.\d{3}(?!\d|\.\d| \d{3}(?!\d))'
+_A_SAYI = r'\b(?:' + _A_GRUP + r'|\d{1,2}(?!\d|\.\d)|\d{3,6}(?!\d|\.\d{3}(?!\d)))'
 _A_YIL = r'(?:\d{4}|\d{2})'   # iki haneli yıl da: «12.10.04 tarihli ve 25611 sayılı Resmî Gazete»
 _A_KAPA = re.compile(r' *\)')
 _A_MUK = r"(?:\d *\.? *(?:'? *(?:inci|nci|uncu|ncu|nc|unci)\b)? *)?(?:mukerrer[a-z]*|muk\b\.?)"   # «Mük.» kısaltması da
@@ -684,6 +723,29 @@ _MUK_SOZ = _re(r'(^|\D)(\d)\s*\.?\s*(?:inci|nci|uncu|ncu|nc)?\s*mukerrer')
 _MUK_M = _re(r'(\d+)\s*[- ]?\s*m\s*(\d)\b')
 _MUK_BOLU = _re(r'^\s*(\d{1,5})\s*/\s*(\d)\s*\Z')
 _RAKAM = _re(r'\d+')
+_RAKAM_DISI = _re(r'\D')
+_RAKAMLAR = '0123456789'
+# binlik ayırıcılı numara (bul.js GRUPLU, grupIsaretle()): 0 ile başlamayan 1–2 hane, tek «.», tam üç hane; ayırıcı yalnızca noktadır, boşlukla
+# ayrılmış iki sayı («RG 19.09.1923/25 102. sayfa») birleştirilmez. Arkasından rakam, «.rakam» ya da «boşluk + üç hane» gelmez (tek
+# grup). Geçerli ayırıcı katlamadan önce bir işarete (U+0001) çevrilir. İşaret rakam da tarih ayırıcısı da değildir: tarih işaretli
+# sorgudan ayrılır, birleşen numara tarih oluşturamaz; mevzuat numarası işaretli grubu tanır. Sorguda zaten bulunan U+0001/U+0002
+# önce boşluğa çevrilir: yapıştırılan bir denetim karakteri işaret sanılmaz.
+_GRUPLU = re.compile('([1-9]\\d?)\\.(\\d{3})(?!\\d|\\.\\d|[ \xa0\u202f]\\d{3}(?!\\d))', re.ASCII)
+_M_GRUP = r'[1-9]\d?\x01\d{3}'
+_ISARETLI = re.compile(r'([1-9]\d?)\x01(\d{3})', re.ASCII)
+_ISARET = re.compile('\x01')
+_DENETIM = re.compile('[\x01\x02]')
+_MEVZUAT_AYIRICI = re.compile('[ \x01]')
+
+
+def grup_isaretle(ham):
+    """bul.js grupIsaretle(): geçerli binlik ayırıcısı işarete çevrilir; daha uzun bir sayının ya da tarihin parçası çevrilmez."""
+    def isaretle(g):
+        i, h = g.start(), g.string
+        if i and (h[i - 1] in _RAKAMLAR or (h[i - 1] == '.' and i > 1 and h[i - 2] in _RAKAMLAR)):
+            return g[0]
+        return g[1] + '\x01' + g[2]
+    return _GRUPLU.sub(isaretle, _DENETIM.sub(' ', str(ham)))
 
 
 # ----------------------------------------------------------------------------- varsayılan veri ve kök adres
