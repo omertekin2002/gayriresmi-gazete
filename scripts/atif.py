@@ -14,9 +14,10 @@ yazmaz. Çözümleyici verisi sitedekiyle aynıdır (olgular.Veri.arama_verisi()
 katla(), cozumle() ve yanitlar(), bul.js'teki aynı adlı işlevlerin birebir karşılığıdır: cozumle() aynı anahtarları ve
 değerleri döndürür; yanitlar() aynı sırayla aynı kartları üretir, ama HTML yerine her kart bir sözlüktür (tur, sinif, href,
 satirlar, notlar, baglantilar, çözülen sayi/mukerrer/tarih). tests/test_atif.py ikisini site/sinama/ örnekleriyle node
-üzerinden karşılaştırır; bul.js değişirse bu dosya da aynı biçimde değişmelidir. ayikla() ve denetle() de öyle: bir metindeki
-Resmî Gazete atıflarını (yalnızca bir Resmî Gazete ibaresine bağlı tarih + sayı; «… sayılı Kanun» değil) sırayla çıkarır.
-denetim_csv() de bul.js denetimCsv() ile aynı baytları üretir.
+üzerinden karşılaştırır; bul.js değişirse bu dosya da aynı biçimde değişmelidir. ayikla() ve denetle() de öyle (/denetle/
+çıkarıcısı site/varliklar/denetle.js; bul.js'in çözümleyicisine eklenir): bir metindeki Resmî Gazete atıflarını (yalnızca bir
+Resmî Gazete ibaresine bağlı tarih + sayı; «… sayılı Kanun» değil) sırayla çıkarır. denetim_csv() de denetle.js denetimCsv() ile
+aynı baytları üretir.
 
 Bağlantılar: --json çıktısında «href» sitenin içindeki yol (ör. /sayi/17863/) ya da tam bir dış adres, «url» tam adres.
 Kök adres site/ayarlar.json «kok_url»'den gelir; boşsa deponun GitHub Pages proje adresi (depo_url'den), --kok-url ile
@@ -60,7 +61,7 @@ def katla(s):
 
 
 def harf_katla(c):
-    """bul.js harfKatla(): tek karakterin katlanmışı (boş olabilir); ayikla() yerleri korumak için karakter karakter katlar."""
+    """denetle.js harfKatla(): tek karakterin katlanmışı (boş olabilir); ayikla() yerleri korumak için karakter karakter katlar."""
     if c in 'Iİ':
         return 'i'
     if c in _BOS:
@@ -164,7 +165,7 @@ class Cozumleyici:
         ay_re = '|'.join(sorted(V['aylar'], key=len, reverse=True))
         self.r_tarih_ay = _re(r'(\d{1,2})\s*(?:\.\s*)?(' + ay_re + r')[a-z]*\s*,?\s*(\d{4})')
         self.r_ay = _re(r'^(?:(' + ay_re + r')[a-z]*\s+(\d{4})|(\d{1,2})\s*[./]\s*(\d{4}))\Z')
-        # ayikla() desenleri (bul.js A_TARIH, A_DUZ, A_KUNYE, A_ONCE); katlı metinde boşluklar tek ' ' olduğundan \s kullanılmaz
+        # ayikla() desenleri (bul.js A_TARIH; denetle.js A_DUZ, A_KUNYE, A_ONCE); katlı metinde boşluklar tek ' ' olduğundan \s kullanılmaz
         tarih = (r'\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2} *\. *\d{1,2} *\. *' + _A_YIL + r'|\d{1,2} */ *\d{1,2} */ *' + _A_YIL
                  + r'|\d{1,2} *- *\d{1,2} *- *' + _A_YIL + r'|\d{1,2} *(?:\. *)?(?:' + ay_re + r')[a-z]* *,? *\d{4})(?!\d)')
         self.r_duz = _re('(' + tarih + ')(?:' + _A_HG + ')? *' + _A_TARIHLI + r'(?: *,)? *(?:ve +)?(' + _A_SAYI + r')(?: *\(? *(' + _A_MUK + r') *\)?)? *sayili\b *'
@@ -178,17 +179,17 @@ class Cozumleyici:
         self.r_once = _re(_A_RG_N + r'(?: *,)? *(' + tarih + ')(?:' + _A_HG + r')? *(?:tarih(?:li|i|inde)?|gun(?:lu|unde)?)\b(?: *,)? *(?:ve +)?(' + _A_SAYI + r')(?: *\(? *(' + _A_MUK
                           + r') *\)?)? *sayi(?:li)?\b(?: *\(? *(' + _A_MUK + r') *\)?)?'
                           r"(?= *(?:nusha|sayisi|sayid[ae]\b|ile\b|' *d[ae] +yayimlan|[.;!?)\]»\"”]|\Z)| *" + _A_RG + ')')
-        # sayı önce, düzyazı (bul.js A_TERS): «25611 sayılı ve 12.10.2004 tarihli Resmî Gazete»; ibare şarttır; numaradan önce «.», «/»,
+        # sayı önce, düzyazı (denetle.js A_TERS): «25611 sayılı ve 12.10.2004 tarihli Resmî Gazete»; ibare şarttır; numaradan önce «.», «/»,
         # «-» olamaz (sorgulu() denetler: «2004/7831 sayılı ve …»)
         self.r_ters = _re('(' + _A_SAYI + r')(?: *\(? *(' + _A_MUK + r') *\)?)? *sayili\b(?: *,)? *(?:ve +)?(' + tarih + ')(?:' + _A_HG + ')? *'
                           + _A_TARIHLI + r' *(?:\(? *(' + _A_MUK + r') *\)? *)?' + _A_RG + r'(?: *\( *(' + _A_MUK + r') *\)| *[-–—] *(' + _A_MUK + r'))?')
-        # sayı önce, künye (bul.js A_NO): «RG 25611 / 12.10.2004», «Resmî Gazete, Sayı: 25611, Tarih: 12.10.2004»; etiketsiz numara en az
+        # sayı önce, künye (denetle.js A_NO): «RG 25611 / 12.10.2004», «Resmî Gazete, Sayı: 25611, Tarih: 12.10.2004»; etiketsiz numara en az
         # üç hanedir (ya da binlik ayırıcılıdır); tarihten sonra ([gün adı] «tarihli», «tarihinde», «günlü» …) bir tarih sözü gelirse
         # tarih atfın değil cümlenin ya da başka bir mevzuatındır
         self.r_no = _re(_A_RG_N + r' *[:,]? *(?:\( *)?(?:(?:sayisi|sayi|no) *(?:\. *)?(?:: *)?|(?=\d{3}|[1-9]\d?\.\d{3}))(' + _A_SAYI + ')'
                         r'(?: *-? *m *([1-9])\b| *\(? *(' + _A_MUK + r') *\)?)?(?: *[,/;-] *(?:(?:tarihi?|\bt\b) *(?:\. *)?(?:: *)?)?| *(?:tarihi?|\bt\b) *(?:\. *)?(?:: *)?)'
                         '(' + tarih + ')(?!(?:' + _A_HG_K + r')? *(?:tarih|gun)[a-z]*\b)(?: *-? *m *([1-9])\b| *\(? *(' + _A_MUK + r') *\)?)?')
-        # yıl/sayı (bul.js A_YIL_NO, A_NO_YIL, A_YIL_TERS; issue #37): «RG 2004/25611», ters sırada «RG 25611/2004», sayı önce düzyazı
+        # yıl/sayı (denetle.js A_YIL_NO, A_NO_YIL, A_YIL_TERS; issue #37): «RG 2004/25611», ters sırada «RG 25611/2004», sayı önce düzyazı
         # «2004/25611 sayılı Resmî Gazete». İbare şarttır; yıl listenin kapsamında olmalıdır (sorgulu() denetler); yıldan sonraki numara
         # en az iki, yıldan önceki en az üç hanedir; künyede numaradan sonra «sayılı», «numara», «kanun», «madde» gelemez
         ysayi = r'\b(?:' + _A_GRUP + r'|\d{2}(?!\d|\.\d)|\d{3,6}(?!\d|\.\d{3}(?!\d)))'
@@ -199,7 +200,7 @@ class Cozumleyici:
         self.r_no_yil = _re(_A_RG_N + r' *[:,]? *(?:\( *)?(' + sayi3 + r') */ *(\d{4})(?!\d)' + yson)
         self.r_yil_ters = _re(r'\b(\d{4}) */ *(' + ysayi + r')(?: *\(? *(' + _A_MUK + r') *\)?)? *sayili\b *(?:\(? *(' + _A_MUK + r') *\)? *)?' + _A_RG
                               + r'(?: *\( *(' + _A_MUK + r') *\)| *[-–—] *(' + _A_MUK + r'))?')
-        # yalnız tarih (bul.js A_TSON, A_TDUZ, A_TONCE; issue #39): sayısız atıf, tarih ibareye bitişik olmalı. «12.10.2004 tarihli
+        # yalnız tarih (denetle.js A_TSON, A_TDUZ, A_TONCE; issue #39): sayısız atıf, tarih ibareye bitişik olmalı. «12.10.2004 tarihli
         # Resmî Gazete'de», «12.10.2004 tarihinde Resmî Gazete'de» (→ tarih, gün adı) ve «Resmî Gazete'nin 12.10.2004 tarihli sayısında»,
         # «RG 12.10.2004», «Resmî Gazete'de 12.10.2004 tarihinde yayımlanan» (→ tarih, gün adı). Ardından mükerrer («Mükerrer», «M1»)
         # ya da bir numara gelirse alınmaz: künyede her numara, düzyazıda etiketli, ayraçlı ya da «sayılı» numara («Sayı: N», «(N)»,
@@ -750,7 +751,7 @@ class Cozumleyici:
             out.append(self.yardim_karti(False))
         return out
 
-    # ------------------------------------------------------------------- metindeki atıflar (bul.js ayikla(), denetle())
+    # ------------------------------------------------------------------- metindeki atıflar (denetle.js ayikla(), denetle())
     def tarih_parcalari(self, t):
         m = _A_ISO.search(t) or _A_NOKTALI.search(t)
         if m:
@@ -764,7 +765,7 @@ class Cozumleyici:
         return [{k: a[k] for k in ('bas', 'son', 'metin', 'atif')} for a in self.sorgulu(metin)]
 
     def sorgulu(self, metin):
-        """bul.js sorgulu(): ayikla() ile aynı, ama her atıfta numarası metindeki gibi (binlik ayırıcılı) yazılmış sorgu da var;
+        """denetle.js sorgulu(): ayikla() ile aynı, ama her atıfta numarası metindeki gibi (binlik ayırıcılı) yazılmış sorgu da var;
         denetle() kartın notu için bunu çözümler."""
         s, f, ix = str(metin), [], []
         for i, c in enumerate(s):
@@ -841,13 +842,13 @@ class Cozumleyici:
         return out
 
     def tarih_sonucu(self, t):
-        """bul.js tarihSonucu() (issue #39): yalnız tarih atfında o gün yayın varsa «tarih» (nötr: karşılaştırılacak numara yok), yayım
+        """denetle.js tarihSonucu() (issue #39): yalnız tarih atfında o gün yayın varsa «tarih» (nötr: karşılaştırılacak numara yok), yayım
         yoksa uyusmaz, listenin dışındaysa cozulemedi."""
         b = self.gun_bilgisi(t)['tur']
         return 'tarih' if b in ('asil', 'istisna') else 'uyusmaz' if b == 'yok' else 'cozulemedi'
 
     def tek_yayin(self, t):
-        """bul.js tekYayin(): o günün tek yayını varsa tamamlanmış atıf; mükerrer de yayımlanmışsa hangi yayın olduğu belirsizdir: None."""
+        """denetle.js tekYayin(): o günün tek yayını varsa tamamlanmış atıf; mükerrer de yayımlanmışsa hangi yayın olduğu belirsizdir: None."""
         b = self.gun_bilgisi(t)
         if b['tur'] == 'asil' and self.D[(_tarih(t) - self.bas).days] == '1':
             return f"{nokta(t)} tarihli ve {b['n']} sayılı Resmî Gazete"
@@ -889,19 +890,19 @@ class Cozumleyici:
 
 
 # ayikla(): katlı metinde (harf_katla) sayı, mükerrer işareti ve Resmî Gazete ibaresi
-# sayı: önce binlik ayırıcılı biçim («25.611»; bul.js A_GRUP, A_SAYI), sonra düz numara; «.rakam» ile süren 1–2 haneli numara
+# sayı: önce binlik ayırıcılı biçim («25.611»; denetle.js A_GRUP, A_SAYI), sonra düz numara; «.rakam» ile süren 1–2 haneli numara
 # ve «.üç hane» ile süren numara alınmaz («25.611.000» 25, «250.000 adet» 250 değildir), «25611.1» 25611'dir
 _A_GRUP = r'[1-9]\d?\.\d{3}(?!\d|\.\d| \d{3}(?!\d))'
 _A_SAYI = r'\b(?:' + _A_GRUP + r'|\d{1,2}(?!\d|\.\d)|\d{3,6}(?!\d|\.\d{3}(?!\d)))'
 _A_YIL = r'(?:\d{4}|\d{2})'   # iki haneli yıl da: «12.10.04 tarihli ve 25611 sayılı Resmî Gazete»
 _A_KAPA = re.compile(r' *\)')
-_A_TVE = re.compile(r'sayili *(?:, *)?(?:ve +)?\Z')   # «2004/7831 sayılı ve <tarih> tarihli»: tarih numaranındır (bul.js A_TVE)
+_A_TVE = re.compile(r'sayili *(?:, *)?(?:ve +)?\Z')   # «2004/7831 sayılı ve <tarih> tarihli»: tarih numaranındır (denetle.js A_TVE)
 _A_MUK = r"(?:\d *\.? *(?:'? *(?:inci|nci|uncu|ncu|nc|unci)\b)? *)?(?:mukerrer[a-z]*|muk\b\.?)"   # «Mük.» kısaltması da
 _A_RG = (r"(?:\bresmi *gazete[a-z]*(?:'[a-z]+)?|\br *\. *gazete[a-z]*(?:'[a-z]+)?|\br *\. *g\b\.?(?:'[a-z]+)?|\brg\b(?:'[a-z]+)?|"
          r"\bceride-?i? *resmiye[a-z]*(?:'[a-z]+)?)")
-# atfı başlatan ibare noktalı da yazılabilir («RG. 12.10.2004/25611»); yalnızca ibareden sonra tarih ya da sayı gelen desenlerde (bul.js A_RG_N)
+# atfı başlatan ibare noktalı da yazılabilir («RG. 12.10.2004/25611»); yalnızca ibareden sonra tarih ya da sayı gelen desenlerde (denetle.js A_RG_N)
 _A_RG_N = _A_RG.replace(r"\brg\b(?:'[a-z]+)?", r"\brg\b(?:'[a-z]+|\.)?")
-# tarihle «tarihli» arasındaki gün adı (bul.js A_HG); «(?: *,)? *»: boşluklar tek bir biçimde bölünür (geri izleme küpe çıkmaz)
+# tarihle «tarihli» arasındaki gün adı (denetle.js A_HG); «(?: *,)? *»: boşluklar tek bir biçimde bölünür (geri izleme küpe çıkmaz)
 _A_HG = r'(?: *,)? *(pazartesi|cumartesi|carsamba|persembe|pazar|sali|cuma)\b'
 _A_HG_K = r'(?: *,)? *(?:pazartesi|cumartesi|carsamba|persembe|pazar|sali|cuma)\b'   # yakalamayan
 _A_TARIHLI = r'(?:tarih(?:li|i)?|gun(?:lu)?)\b'   # «tarihli», «tarih», «günlü», «gün»
@@ -1003,7 +1004,7 @@ _CSV_FORMUL = ('=', '+', '-', '@', '\t', '\r')
 
 
 def _csv_hucre(x):
-    """bul.js csvHucre(): formül gibi başlayan hücreye «'» eklenir; virgül, «"», CR ya da LF içeren hücre tırnaklanır."""
+    """denetle.js csvHucre(): formül gibi başlayan hücreye «'» eklenir; virgül, «"», CR ya da LF içeren hücre tırnaklanır."""
     x = '' if x is None else str(x)
     if x[:1] in _CSV_FORMUL:
         x = "'" + x
@@ -1013,7 +1014,7 @@ def _csv_hucre(x):
 
 
 def denetim_csv(ds, kok):
-    """denetle() sonuçları CSV olarak, bul.js denetimCsv() ile bayt bayt aynı (BOM yok, «\\n» satır sonları, sonda bir satır
+    """denetle() sonuçları CSV olarak, denetle.js denetimCsv() ile bayt bayt aynı (BOM yok, «\\n» satır sonları, sonda bir satır
     sonu). Kolonlar: sira, alinti (boşlukları tekleştirilmiş alıntı), atif, sonuc (uyuşuyor / uyuşmuyor / yalnız tarih /
     çözülemedi), atif_onerisi (uyuşan atıfta; yalnız tarih atfında o gün tek yayın varsa), baglanti (kartın ilk bağlantısı; site içi yol kok ile mutlak yapılır)."""
     satirlar = [CSV_BASLIK]

@@ -112,7 +112,7 @@ listesi `scripts/olgular.py` ile aynı, lisans ve «resmî değildir» notu var.
 
 Yapıştırılan bir metindeki (karar, yönetmelik, tez bölümü) bütün Resmî Gazete atıflarını bulur ve her birinin tarihi ile
 sayısını listeyle karşılaştırır. Yalnızca tarayıcıda çalışır: metin hiçbir yere gönderilmez, adrese, `localStorage`'a ya da
-bir isteğe yazılmaz (sayfa bunu da söyler). Çıkarıcı `site/varliklar/bul.js` `ayikla()`; Python karşılığı
+bir isteğe yazılmaz (sayfa bunu da söyler). Çıkarıcı `site/varliklar/denetle.js` `ayikla()`; Python karşılığı
 `scripts/atif.py ayikla()` ve `atif.py --metin`. Bir tarih ile sayı yalnızca bir Resmî Gazete ibaresine («Resmî Gazete»,
 «RG», «R.G.», «R.Gazete», «Ceride-i Resmiye»; ekli ya da eksiz) bağlıysa atıf sayılır: düzyazıda «<tarih> tarih(li) ve <sayı> sayılı
 [Mükerrer] Resmî Gazete», künyede «RG[:,] [(] [Tarihi: | T.] <tarih> [/,-] [Sayısı: | S.] <sayı> [M<k> | (Mükerrer) | Mük.]»
@@ -172,8 +172,15 @@ boşluklar korunur. Okur böylece işaretlenmemiş bir atfı görüp Ara sayfas�
 `site/sinama/metin_ornekleri.json` (isteğe bağlı `alinti`: beklenen alıntılar); derleme kapısı (`js_sinamalari`, işaretli
 metin için `isaret_denetimi`) ve `tests/test_atif.py` ikisini de sınar. Sayfa site haritasındadır.
 
+**Betik dosyaları** (issue #41): çıkarıcı ve denetim (`ayikla()`, `denetle()`, `isaretle()`, `denetimCsv()`, form ve CSV
+indirme) `site/varliklar/denetle.js`'tedir. Onu yalnızca bu sayfa yükler, `bul.js`'ten sonra (ikisi de `defer`): `bul.js`
+çözümleyiciyi `window.rgBul`'a koyar, `denetle.js` ona bu işlevleri ekler (node'da `require('denetle.js')(require('bul.js')(V))`).
+Ana sayfa, Ara ve 404 yalnız `bul.js` yükler. Derleme kapıları: `denetle.js` yalnızca `/denetle/` sayfasında ve `bul.js`'ten
+sonra yüklenir; `bul.js` çıkarıcıyı taşımaz; boyut bütçeleri (gzip) arama sayfaları için `bul.js` + `kopyala.js` ≤ 14 KB,
+`/denetle/` için `bul.js` + `denetle.js` + `kopyala.js` ≤ 24 KB.
+
 **CSV olarak indir** (issue #27): en az bir atıf bulunduysa sayım satırının yanında «CSV olarak indir» düğmesi çıkar. Dosya
-(`atif-denetimi.csv`) tarayıcıda `bul.js` `denetimCsv()` ile üretilir ve bir `Blob` olarak indirilir; hiçbir istek
+(`atif-denetimi.csv`) tarayıcıda `denetle.js` `denetimCsv()` ile üretilir ve bir `Blob` olarak indirilir; hiçbir istek
 gönderilmez, metin yine tarayıcıdan çıkmaz. Kolonlar: `sira`, `alinti` (boşlukları tekleştirilmiş alıntı), `atif`, `sonuc`
 (uyuşuyor / uyuşmuyor / yalnız tarih / çözülemedi; «yalnız tarih» issue #39 ile eklendi, kolonlar aynı), `atif_onerisi`
 (uyuşan atıfta; yalnız tarih atfında o gün tek yayın varsa), `baglanti` (kartın ilk bağlantısı, tam adres).

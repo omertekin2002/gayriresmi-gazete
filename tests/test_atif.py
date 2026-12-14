@@ -3,7 +3,8 @@
 1. Python yanitlar() site/sinama/bul_ornekleri.json örneklerinin beklentilerini karşılar (ilk_baglanti, kart_sayisi, sinif,
    icerir, icermez); katla() site/sinama/katlama.json vektörlerini geçer. Bunlar node istemez.
 2. Aynı örnekler ve aşağıdaki ek girdiler için Python ile bul.js birebir aynı sonucu verir: cozumle() aynı sözlüğü, yanitlar()
-   aynı sayıda kartı aynı sırayla (sınıf, paragraf metinleri, düğme etiketleri ve bağlantıları). bul.js, gerçek listenin
+   aynı sayıda kartı aynı sırayla (sınıf, paragraf metinleri, düğme etiketleri ve bağlantıları); ayikla(), denetle() ve
+   denetim_csv() /denetle/ çıkarıcısıyla (site/varliklar/denetle.js, bul.js'in çözümleyicisine eklenir) aynı. bul.js, gerçek listenin
    çözümleyici verisiyle (olgular.Veri.arama_verisi(), sitedeki rg-veri) `node` ile çalıştırılır. `node` yoksa bu kısım
    yerelde atlanır, CI'da (CI ortam değişkeni varsa) hata verir; tests/test_bul.py ile aynı kural.
 3. Komut satırı: --json çıktısı ve okunur çıktı (ağ kilidi altında bir alt süreçte).
@@ -16,6 +17,7 @@ import atif as A
 
 SINAMA = os.path.join(ortak.DEPO, 'site', 'sinama')
 BUL_JS = os.path.join(ortak.DEPO, 'site', 'varliklar', 'bul.js')
+DENETLE_JS = os.path.join(ortak.DEPO, 'site', 'varliklar', 'denetle.js')   # /denetle/ çıkarıcısı (issue #41)
 ATIF = os.path.join(ortak.BETIKLER, 'atif.py')
 
 # Örnek dosyasında olmayan, yalnızca iki uygulamanın aynı yanıtı verdiğini sınayan girdiler (beklenen yanıt yazılmaz).
@@ -773,7 +775,7 @@ class Beklentiler(Ortak):
 
 
 class JavaScriptIleAyni(Ortak):
-    """Python ve bul.js aynı girdilere birebir aynı sonucu verir."""
+    """Python ile bul.js (ve /denetle/ işlevlerinde denetle.js) aynı girdilere birebir aynı sonucu verir."""
 
     @classmethod
     def setUpClass(cls):
@@ -797,15 +799,16 @@ class JavaScriptIleAyni(Ortak):
             with open(gy, 'w', encoding='utf-8') as f:
                 json.dump({'q': cls.girdiler, 'katla': cls.katlanacak, 'metin': cls.metin_girdileri, 'kok': CSV_KOK, 'elle': CSV_ELLE}, f,
                           ensure_ascii=False)
-            betik = ("const fs=require('fs');const R=require(process.argv[1])(JSON.parse(fs.readFileSync(process.argv[2],'utf8')));"
+            betik = ("const fs=require('fs');"
+                     "const R=require(process.argv[4])(require(process.argv[1])(JSON.parse(fs.readFileSync(process.argv[2],'utf8'))));"
                      "const G=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));"
                      "process.stdout.write(JSON.stringify({out:G.q.map(q=>({c:R.cozumle(q),k:R.yanitlar(q).map(k=>({html:k.html,href:k.href}))})),"
                      "katla:G.katla.map(R.katla),ayikla:G.metin.map(R.ayikla),"
                      "denetle:G.metin.map(m=>R.denetle(m).map(d=>({atif:d.atif,sonuc:d.sonuc,kopya:d.kopya,html:d.kart.html,href:d.kart.href}))),"
                      "csv:G.metin.map(m=>R.denetimCsv(R.denetle(m),G.kok)),csvElle:R.denetimCsv(G.elle,G.kok)}));")
-            r = subprocess.run([node, '-e', betik, BUL_JS, vy, gy], capture_output=True, text=True, timeout=120)
+            r = subprocess.run([node, '-e', betik, BUL_JS, vy, gy, DENETLE_JS], capture_output=True, text=True, timeout=120)
         if r.returncode:
-            raise AssertionError(f'bul.js çalışmadı: {r.stderr[-400:]}')
+            raise AssertionError(f'bul.js ya da denetle.js çalışmadı: {r.stderr[-400:]}')
         return json.loads(r.stdout)
 
     def test_katla(self):
@@ -852,7 +855,7 @@ class JavaScriptIleAyni(Ortak):
                     self.assertEqual([py_karti(d['kart']) for d in ds], [js_kartlari(x['html']) for x in j])
 
     def test_denetim_csv(self):
-        # issue #27: «CSV olarak indir» (bul.js denetimCsv) ile atif.py --metin --csv (denetim_csv) bayt bayt aynı
+        # issue #27: «CSV olarak indir» (denetle.js denetimCsv) ile atif.py --metin --csv (denetim_csv) bayt bayt aynı
         self.assertEqual(self.js['']['csvElle'].encode('utf-8'), CSV_ELLE_BEKLENEN.encode('utf-8'))
         self.assertIn('', self.metin_girdileri)   # atıf bulunmayan metin: yalnızca başlık satırı
         for onek, js in self.js.items():

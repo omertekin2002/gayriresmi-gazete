@@ -86,7 +86,9 @@ Arama kutusunun örnekleri (`site/sinama/`) siteyi üretmeden `tests/test_bul.py
 yerelde atlanır, CI'da hata verir. `scripts/atif.py` arama kutusunun (`site/varliklar/bul.js`) Python karşılığıdır:
 `tests/test_atif.py` aynı örneklerle ikisinin birebir aynı yanıtı verdiğini sınar (aynı `node` kuralı). `bul.js`'te yapılan
 her davranış değişikliği `atif.py`'ye de aynı biçimde yapılır. Bu, metindeki atıfları çıkaran `ayikla()` ve `denetle()` için
-de geçerlidir; ortak örnekleri `site/sinama/metin_ornekleri.json`'dadır.
+de geçerlidir; ortak örnekleri `site/sinama/metin_ornekleri.json`'dadır. Bu çıkarıcı (`ayikla()`, `denetle()`, `isaretle()`,
+`denetimCsv()`) `site/varliklar/denetle.js`'tedir: yalnızca `/denetle/` sayfası yükler, `bul.js`'ten sonra, ve `bul.js`'in
+çözümleyicisine eklenir. Arama sayfaları yalnız `bul.js` yükler; ikisinin ayrı boyut bütçesi vardır (`site/YAYIN.md`).
 
 ## Günlük otomatik güncelleme
 
