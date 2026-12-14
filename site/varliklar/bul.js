@@ -10,6 +10,8 @@
   var GUN = ['Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi', 'Pazar'];
   var GUN_KATLI = ['pazartesi', 'sali', 'carsamba', 'persembe', 'cuma', 'cumartesi', 'pazar'];
   var GUN_MS = 864e5;
+  // Roma rakamıyla ay («8.XII.2001»; #43): yalnız gün-ay-yıl üçlüsünün ortasında; denetle.js A_TARIH ile de paylaşır
+  var ROMA = 'I II III IV V VI VII VIII IX X XI XII'.split(' '), ROMA_RE = '(?:i[vx]|v?i{1,3}|v|xi{0,2})(?![a-z])';
   var D = V.d, N = D.length;
   var BAS = utc(V.bas);
   var P = new Int32Array(N);
@@ -89,6 +91,8 @@
   }
   // binlik ayırıcıyla yazılmış numaranın nasıl okunduğunu söyleyen not («25.611 numarası 25611 olarak okundu.»)
   function grupNot(s) { return s && s.grup ? s.grup + ' numarası ' + s.n + ' olarak okundu.' : ''; }
+  // ayın Roma rakamıyla yazıldığını söyleyen not («Ay Roma rakamıyla yazılmış (XII → Aralık).»)
+  function romaNot(s) { return s && s.roma ? 'Ay Roma rakamıyla yazılmış (' + s.roma + ' → ' + AY[ROMA.indexOf(s.roma)] + ').' : ''; }
 
   // ------------------------------------------------------------ Türkçe katlama (scripts/site_uret.py katla() ile aynı)
   function katla(s) {
@@ -118,18 +122,25 @@
       .replace(MEVZUAT_ETIKET, function (x, n) { if (s.mevzuatNo == null) { s.mevzuat = true; s.mevzuatNo = n.replace(/[ \u0001]/g, ''); } return ' '; })
       .replace(KABUL_TARIHI, function () { s.mevzuat = true; return ' '; }).replace(DUSTUR, function () { s.mevzuat = true; return ' '; }).replace(/ +/g, ' ').trim();
     if (!q) return s;
-    var m, t = null, alt = null, kalan = q, kisa = null;
+    var m, t = null, alt = null, kalan = q, kisa = null, on = '';
     if ((m = q.match(/(\d{4})-(\d{1,2})-(\d{1,2})/))) t = [+m[1], +m[2], +m[3]];
+    // yıl önce, noktalı ya da eğik çizgili («2001.11.22», «2001/11/22»; #43): ISO biçimi gibi; yıldan önce rakam ya da ayırıcı olamaz
+    else if ((m = q.match(/(^|[^\d.\/-])(\d{4})([.\/])(0?[1-9]|1[0-2])\3(\d{1,2})(?!\d)/))) { on = m[1]; t = [+m[2], +m[4], +m[5]]; }
     else if ((m = q.match(/(\d{1,2})\s*([.\/-])\s*(\d{1,2})\s*\2\s*(\d{4})/))) {
       t = [+m[4], +m[3], +m[1]];
       if (m[2] === '/' && +m[1] <= 12 && +m[3] <= 12 && m[1] !== m[3]) alt = [+m[4], +m[1], +m[3]];
     } else if ((m = q.match(new RegExp('(\\d{1,2})\\s*(?:\\.\\s*)?(' + AY_RE + ')[a-z]*\\s*,?\\s*(\\d{4})')))) t = [+m[3], V.aylar[m[2]], +m[1]];
-    else if ((m = q.match(/(^|\D)(\d{1,2})\s*([.\/-])\s*(\d{1,2})\s*\3\s*(\d{2})(?!\d)/))) {
+    // Roma rakamıyla ay: «8.XII.2001», «22/XI/2001», «8 XII 2001», «09.XI.82»; iki yanda aynı ayırıcı, hiçbir zaman ay/gün okuması yok.
+    // Boşlukla ayrılmışsa yıl dört hanedir: «3 X 28» bir çarpımdır
+    else if ((m = q.match(new RegExp('(^|\\D)(\\d{1,2}) *([.\\/-]|(?= +' + ROMA_RE + ' +\\d{4}) ) *(' + ROMA_RE + ') *\\3 *(\\d{4}|\\d{2})(?!\\d)')))) {
+      on = m[1]; s.roma = m[4].toUpperCase(); t = [+m[5], ROMA.indexOf(s.roma) + 1, +m[2]];
+      if (m[5].length < 3) kisa = m[5];
+    } else if ((m = q.match(/(^|\D)(\d{1,2})\s*([.\/-])\s*(\d{1,2})\s*\3\s*(\d{2})(?!\d)/))) {
       // iki haneli yıl: «09.11.82», «12/10/04»; gün ya da ay hiçbir zaman sayı numarası sayılmaz
-      kisa = m[5]; t = [+m[5], +m[4], +m[2]];
+      on = m[1]; kisa = m[5]; t = [+m[5], +m[4], +m[2]];
       if (m[3] === '/' && +m[2] <= 12 && +m[4] <= 12 && m[2] !== m[4]) alt = [+m[5], +m[2], +m[4]];
     }
-    if (m && t) kalan = q.replace(m[0], kisa != null ? m[1] + ' ' : ' ');
+    if (m && t) kalan = q.replace(m[0], on + ' ');
     // işaretli binlik grupları tarih ayrıldıktan sonra, kalan kısımda birleştirilir; ilk: her numaranın kalan kısımdaki ilk yazılışı
     // (gruplu yazıldıysa «25.611», düz yazıldıysa ''): not, seçilen numaranın kendi yazılışına bağlıdır
     var yazilis = {}, kayma = 0, ilk = {}, r = /\d+/g, sx;
@@ -218,7 +229,8 @@
     var b = gunBilgisi(t), ek = '';
     if (s && s.gun != null && s.gun !== haftaGunu(t)) ek += '<p>Yazdığınız gün adı (' + GUN[s.gun] + ') bu tarihle uyuşmuyor.</p>';
     if (s && s.rumi) ek += '<p>Rumi ' + s.rumi + ' yılı miladi ' + t.slice(0, 4) + ' olarak okundu.</p>';
-    var kn = kisaNot(s, t);
+    var rn = romaNot(s), kn = kisaNot(s, t);
+    if (rn) ek += '<p>' + rn + '</p>';
     if (kn) ek += '<p>' + kn + '</p>';
     if (b.tur === 'once') return kart('', '<p class="baslik">' + gunlu(t) + '</p><p>' + esc(V.kurulus) + '</p>' + ek, [['Sayı 1', sayiUrl(1)]]);
     if (b.tur === 'sonra') return kart('', '<p class="baslik">' + gunlu(t) + '</p><p>Listenin son güncellemesinden sonra: liste ' + nokta(V.son.tarih) +
@@ -246,10 +258,10 @@
     return '';
   }
   function eslesmeKarti(t, n, s) {
-    var b = gunBilgisi(t), nb = sayiTarihi(n), k = s.k, not = '', j, kn = kisaNot(s, t), gn = grupNot(s);
+    var b = gunBilgisi(t), nb = sayiTarihi(n), k = s.k, not = '', j, rn = romaNot(s), kn = kisaNot(s, t), gn = grupNot(s);
     // tarih ile sayı uyuşsa da yazılan gün adı tarihe uymuyorsa söylenir (tarihKarti() ile aynı not); sonuç yine uyuşur
     var wn = s.gun != null && s.gun !== haftaGunu(t) ? 'Yazdığınız gün adı (' + GUN[s.gun] + ') bu tarihle uyuşmuyor.' : '';
-    var knp = (wn ? '<p>' + wn + '</p>' : '') + (kn ? '<p>' + kn + '</p>' : '') + (gn ? '<p>' + esc(gn) + '</p>' : '');
+    var knp = (wn ? '<p>' + wn + '</p>' : '') + (rn ? '<p>' + rn + '</p>' : '') + (kn ? '<p>' + kn + '</p>' : '') + (gn ? '<p>' + esc(gn) + '</p>' : '');
     // yalnız mükerrer yayımlanan gün (istisna): atıftaki numara o günün mükerrerlerinden biriyse uyuşur
     if (b.tur === 'istisna' && nb) {
       var bu = b.liste.filter(function (p) { return p[0] === n && p[1]; }), sec = 0;
@@ -286,6 +298,7 @@
     } else if (b.tur === 'yok') { satirlar.push(nokta(t) + ' tarihinde yayım yok.'); eylem.push(['Bu günün sayfası', yol('/tarih/' + t + '/')]); }
     else if (b.tur === 'istisna') satirlar.push(nokta(t) + ' tarihinde yalnız ' + b.liste[0][0] + ' numaralı sayının mükerreri yayımlandı.');
     else satirlar.push(nokta(t) + ' listenin kapsamı dışında.');
+    if (rn) satirlar.push(rn);
     if (kn) satirlar.push(kn);
     if (gn) satirlar.push(gn);
     return kart('uyusmaz', '<p class="baslik">' + simge('✕') + 'Tarih ile sayı uyuşmuyor</p>' + satirlar.map(function (x) { return '<p>' + esc(x) + '</p>'; }).join(''), eylem);
@@ -374,8 +387,9 @@
     });
   }
   var A_YIL = '(?:\\d{4}|\\d{2})';   // iki haneli yıl da: «12.10.04 tarihli ve 25611 sayılı Resmî Gazete»
-  var A_TARIH = '\\b(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2} *\\. *\\d{1,2} *\\. *' + A_YIL + '|\\d{1,2} */ *\\d{1,2} */ *' + A_YIL + '|\\d{1,2} *- *\\d{1,2} *- *' + A_YIL + '|' +
-    '\\d{1,2} *(?:\\. *)?(?:' + AY_RE + ')[a-z]* *,? *\\d{4})(?!\\d)';
+  // #43: yıl önce («2001.11.22», «2001/11/22») ve Roma rakamıyla ay («8.XII.2001», «8 XII 2001»); yakalayan grup yok (desenler gömer)
+  var A_TARIH = '\\b(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{4}(?:\\.(?:0?[1-9]|1[0-2])\\.|\\/(?:0?[1-9]|1[0-2])\\/)\\d{1,2}|\\d{1,2} *\\. *\\d{1,2} *\\. *' + A_YIL + '|\\d{1,2} */ *\\d{1,2} */ *' + A_YIL + '|\\d{1,2} *- *\\d{1,2} *- *' + A_YIL + '|' +
+    '\\d{1,2} *(?:\\. *)?(?:' + AY_RE + ')[a-z]* *,? *\\d{4}|\\d{1,2}(?:(?: *\\. *R *\\. *| *\\/ *R *\\/ *| *- *R *- *)Y| +R +\\d{4})'.replace(/R/g, ROMA_RE).replace('Y', A_YIL) + ')(?!\\d)';
   // cozumle(): «[tarih tarihli ve] 5237 sayılı [Türk Ceza] Kanunu», «2004/7 sayılı Genelge»; sorgudan çıkarılır
   // önceki karakter işaret (U+0001) de olamaz: «RG 12.10.2004/25.611 sayılı Kanun»daki 611 mevzuat numarası değildir
   var MEVZUAT_NO = new RegExp('(^|[^\\w.\\/\\u0001-])(?:(?:' + A_TARIH + ') *tarih(?:li|i)?\\b *,? *(?:ve +)?)?((?:(?:\\d{4}|[1-9]\\u0001\\d{3}) *\\/ *)?(?:' + M_GRUP + '|\\d+)) *sayili +(?:(?!resmi\\b|rg\\b|gazete)[a-z]+ +){0,6}?' +
@@ -392,7 +406,7 @@
   // ic: /denetle/ çıkarıcısının (site/varliklar/denetle.js; ayikla(), denetle(), isaretle(), denetimCsv()) kullandığı iç parçalar
   return { katla: katla, cozumle: cozumle, yanitlar: yanitlar, gunBilgisi: gunBilgisi, sayiTarihi: sayiTarihi,
     tarihKarti: tarihKarti, sayiKarti: sayiKarti, yilKarti: yilKarti, sayiUrl: sayiUrl, utc: utc, nokta: nokta, bugunIst: bugunIst, esc: esc,
-    ic: { V: V, D: D, BAS: BAS, iki: iki, mukAd: mukAd, grupNot: grupNot, sonrakiKarti: sonrakiKarti, AY_RE: AY_RE, A_TARIH: A_TARIH } };
+    ic: { V: V, D: D, BAS: BAS, iki: iki, mukAd: mukAd, grupNot: grupNot, sonrakiKarti: sonrakiKarti, AY_RE: AY_RE, A_TARIH: A_TARIH, ROMA: ROMA, ROMA_RE: ROMA_RE } };
   }
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = kur; return; }

@@ -526,7 +526,10 @@ class Site:
                 f'RG: {t}, S. {n}', f'R.G. {t} - {n}', f'Resmî Gazete Tarihi: {t} Sayısı: {n}', f'RG {t}/{n} M1',
                 f'RG {t}/{n} Mük.', f'R.Gazete : Tarih : {t} Sayı : {n}', f'{t} tarihli ve {n} sayılı Mükerrer Resmî Gazete', f'RG {t[:6]}{t[-2:]}/{n}',
                 f'RG. {t}/{n}', f'{t} gün ve {n} sayılı Resmî Gazete', f'{n} sayılı ve {t} tarihli Resmî Gazete', f'RG {n} / {t}',
-                f'Resmî Gazete, Sayı: {n}, Tarih: {t}', f'{t} tarihli Resmî Gazete', f"Resmî Gazete'nin {t} tarihli sayısı"]
+                f'Resmî Gazete, Sayı: {n}, Tarih: {t}', f'{t} tarihli Resmî Gazete', f"Resmî Gazete'nin {t} tarihli sayısı",
+                # ay Roma rakamıyla ve yıl önce (#43)
+                f"RG {int(t[:2])}.{'I II III IV V VI VII VIII IX X XI XII'.split()[int(t[3:5]) - 1]}.{t[6:]}, S. {n}",
+                f'RG {t[6:]}.{t[3:5]}.{t[:2]}/{n}']
 
     def denetle_sayfasi(self):
         govde = self.sablon_govde('denetle.html', dipnot=h(DIPNOT),
