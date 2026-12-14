@@ -172,5 +172,10 @@
   {"q": "XII. Dönem", "icerir": ["Bunu çözemedik"]},
   {"q": "Ek-I", "icerir": ["Bunu çözemedik"]},
   {"q": "C. XI 2001", "kart_sayisi": 2, "ilk_baglanti": "/yil/2001/", "icermez": ["Roma", "Kasım"], "not": "cilt + yıl tarih değildir"},
-  {"q": "3 X 28", "icermez": ["Roma", "Ekim"], "not": "boşlukla ayrılmış Roma rakamında yıl dört hanedir: «3 X 28» bir çarpımdır"}
+  {"q": "3 X 28", "icermez": ["Roma", "Ekim"], "not": "boşlukla ayrılmış Roma rakamında yıl dört hanedir: «3 X 28» bir çarpımdır"},
+  {"q": "RG 5227/03/10/1942", "ilk_baglanti": "/sayi/5227/", "sinif": "uyusur", "icermez": ["kapsamı dışında"], "not": "sayı/gün/ay/yıl: baştaki dört hane yıl önce tarihin yılı değil, sayıdır (PR #20 incelemesi)"},
+  {"q": "RG 5227/03/10/ 1942", "ilk_baglanti": "/sayi/5227/", "sinif": "uyusur", "not": "son ayırıcının çevresinde boşluk olsa da sayı/gün/ay/yıl"},
+  {"q": "RG 1932/01/13/2001", "kart_sayisi": 1, "ilk_baglanti": "/sayi/2001/", "sinif": "uyusur", "not": "üçüncü parça ay olamıyorsa (13) yıl önce tarihtir: 13.01.1932, sayı 2001"},
+  {"q": "RG 5227/03/10/42", "ilk_baglanti": "/sayi/5227/", "sinif": "uyusur", "icermez": ["kapsamı dışında"], "not": "baştaki dört hane yıl (19xx, 20xx) olamıyorsa yıl önce tarih okunmaz: sayı/gün/ay/iki haneli yıl"},
+  {"q": "RG 1921/11/10/1931", "ilk_baglanti": "/sayi/1921/", "sinif": "uyusur", "not": "baştaki dört hane yıl olabilse de (1921) üçüncü parça ay olabiliyor ve ardından yıl geliyorsa sayıdır: 11.10.1931, sayı 1921"}
 ]

@@ -41,15 +41,19 @@
     '(?:\\(? *(' + A_MUK + ') *\\)? *)?' + A_RG + '(?: *\\( *(' + A_MUK + ') *\\)| *[-–—] *(' + A_MUK + '))?', 'g');
   // künye: «RG 09.11.1982/17863 M1», «Resmî Gazete Tarihi: 10.12.2003 Sayısı: 25312», «RG: 12.10.2004, S. 25611», «RG T: … S: …»,
   // «Resmî Gazete (12.10.2004, 25611)» → (ibareden sayıya kadarki kısım), tarih, «S» etiketi, sayı, M<k>, mükerrer.
-  // «S.»/«S:» yalnızca özgün metinde büyük S ise «sayı» sayılır (ayikla() denetler): küçük «s.» sayfa demektir.
+  // «S.»/«S:» yalnızca özgün metinde büyük S ise «sayı» sayılır (ayikla() denetler): küçük «s.» sayfa demektir. Mükerrer tireyle de
+  // ayrılabilir («RG 09.07.2018/30473 - 2. Mükerrer», sayı önce künyede «RG 30473, 09.07.2018 – Mükerrer»): asıl sayı diye doğrulanmaz.
   var A_KUNYE = new RegExp('(' + A_RG_N + ' *[:,]? *(?:\\( *)?(?:(?:tarihi? *(?:ve *sayisi)?|\\bt *[.:]) *:? *)?(' + A_TARIH + ') *(?:[,/;-] *)*(?:' + A_RG + ' *)?)' +
-    '(?:(?:sayisi|sayi|no) *\\.? *:? *|\\b(s) *[.:] *)?(' + A_SAYI + ')(?: *-? *m *([1-9])\\b| *\\(? *(' + A_MUK + ') *\\)?)?' +
+    '(?:(?:sayisi|sayi|no) *\\.? *:? *|\\b(s) *[.:] *)?(' + A_SAYI + ')(?: *-? *m *([1-9])\\b| *(?:[-–—] *)?\\(? *(' + A_MUK + ') *\\)?)?' +
     '(?! *(?:sayili\\b|numara|nolu|no\\b|kanun(?! *(?:numarasi|no\\b))|\\.? *(?:madde|fikra|bent)))', 'g');   // sonra gelen «Kanun Numarası» yeni bir künyedir
   // ibare önce: «Resmî Gazete'nin 1 Temmuz 2012 tarihli ve 28340 sayılı nüshasında», «Resmî Gazete'de 12.10.2004 tarih ve 25611 sayı ile»
-  // → tarih, sayı, mükerrer, mükerrer. Sayıdan sonra yalnızca nüsha/sayı(sında), «ile», «'de yayımlan…», kapanış noktalaması, metnin
-  // sonu ya da başka bir ibare gelebilir: «Resmî Gazete'de 26/9/2004 tarihli ve 5237 sayılı Kanun» alınmaz.
+  // → tarih, sayı, mükerrer, mükerrer, mükerrer, mükerrer. Sayıdan sonra yalnızca nüsha/sayı(sında), «ile», «'de yayımlan…», kapanış
+  // noktalaması, metnin sonu ya da başka bir ibare gelebilir: «Resmî Gazete'de 26/9/2004 tarihli ve 5237 sayılı Kanun» alınmaz. Sonraki
+  // ibarenin ardından mükerrer geliyorsa («RG, 09.07.2018 tarihli ve 30473 sayılı Resmî Gazete (3. Mükerrer)») ibare de mükerrer de
+  // atfa girer: yoksa bu eşleşme, mükerreri okuyan düzyazı eşleşmesini (A_DUZ) gölgeler ve atıf asıl sayı diye doğrulanır.
   var A_ONCE = new RegExp(A_RG_N + '(?: *,)? *(' + A_TARIH + ')(?:' + A_HG + ')? *(?:tarih(?:li|i|inde)?|gun(?:lu|unde)?)\\b(?: *,)? *(?:ve +)?(' + A_SAYI + ')(?: *\\(? *(' + A_MUK + ') *\\)?)? *' +
-    "sayi(?:li)?\\b(?: *\\(? *(" + A_MUK + ") *\\)?)?(?= *(?:nusha|sayisi|sayid[ae]\\b|ile\\b|' *d[ae] +yayimlan|[.;!?)\\]»\"”]|$)| *" + A_RG + ')', 'g');
+    "sayi(?:li)?\\b(?: *\\(? *(" + A_MUK + ") *\\)?)?(?: *" + A_RG + '(?: *\\( *(' + A_MUK + ') *\\)| *[-–—] *(' + A_MUK + '))' +
+    "|(?= *(?:nusha|sayisi|sayid[ae]\\b|ile\\b|' *d[ae] +yayimlan|[.;!?)\\]»\"”]|$)| *" + A_RG + '))', 'g');
   // sayı önce, düzyazı: «25611 sayılı ve 12.10.2004 tarihli Resmî Gazete» → sayı, mükerrer, tarih, gün adı, mükerrer, mükerrer, mükerrer.
   // İbare şarttır: «5237 sayılı ve 26.9.2004 tarihli Türk Ceza Kanunu» alınmaz. Numaradan önce «.», «/» ya da «-» olamaz (sorgulu()
   // denetler): «2004/7831 sayılı ve 12.10.2004 tarihli Resmî Gazete'de yayımlanan Karar»daki 7831 bir karar numarasının parçasıdır.
@@ -62,7 +66,7 @@
   // 26.9.2004 günlü ve 5237 sayılı Kanun», «RG. 2004, 12.10.2004 tarihinde yürürlüğe girdi»): atıf alınmaz.
   var A_NO = new RegExp(A_RG_N + ' *[:,]? *(?:\\( *)?(?:(?:sayisi|sayi|no) *(?:\\. *)?(?:: *)?|(?=\\d{3}|[1-9]\\d?\\.\\d{3}))(' + A_SAYI + ')' +
     '(?: *-? *m *([1-9])\\b| *\\(? *(' + A_MUK + ') *\\)?)?(?: *[,/;-] *(?:(?:tarihi?|\\bt\\b) *(?:\\. *)?(?:: *)?)?| *(?:tarihi?|\\bt\\b) *(?:\\. *)?(?:: *)?)' +
-    '(' + A_TARIH + ')(?!(?:' + A_HG_K + ')? *(?:tarih|gun)[a-z]*\\b)(?: *-? *m *([1-9])\\b| *\\(? *(' + A_MUK + ') *\\)?)?', 'g');
+    '(' + A_TARIH + ')(?!(?:' + A_HG_K + ')? *(?:tarih|gun)[a-z]*\\b)(?: *-? *m *([1-9])\\b| *(?:[-–—] *)?\\(? *(' + A_MUK + ') *\\)?)?', 'g');
   // yıl/sayı (#37; atif.py r_yil_no, r_no_yil, r_yil_ters): «RG 2004/25611 M1», «RG 25611/2004», «2004/25611 sayılı Resmî Gazete»
   var A_YSAYI = '\\b(?:' + A_GRUP + '|\\d{2}(?!\\d|\\.\\d)|\\d{3,6}(?!\\d|\\.\\d{3}(?!\\d)))';
   var A_SAYI3 = '\\b(?:' + A_GRUP + '|\\d{3,6}(?!\\d|\\.\\d{3}(?!\\d)))';
@@ -85,11 +89,12 @@
   var T_ETIKET = '(?:sayisi|sayi|no|nr|s)(?: *\\.)?(?: *:)? *';
   function tSon(no, ek) { return "(?![a-z'])(?!(?: *[(\\[.,\\/;:|#–—-])? *(?:" + T_MUK + '|' + no + ')' + (ek || '') + ')'; }
   var A_TVE = /sayili *(?:, *)?(?:ve +)?$/;
-  // düzyazıda (tarihten sonra «tarihli», «sayısında», «yayımlanan» …) yalnızca etiketli, ayraçlı ya da «sayılı» numara; künyede her numara
-  var T_DAR = tSon(T_ETIKET + "\\d|(?:ve +)?\\d+(?: *\\.|'[a-z]+)? *(?:sayi|nolu|numara)", '| *[(\\[] *\\d'), T_GENIS = tSon('(?:' + T_ETIKET + ')?(?:ve +)?\\d');
+  // düzyazıda (tarihten sonra «tarihli», «sayısında», «yayımlanan» …) yalnızca etiketli, ayraçlı ya da «sayılı» numara (binlik ayırıcılı
+  // da: «Resmî Gazete'nin 25.612 sayılı nüshasında»); künyede her numara
+  var T_DAR = tSon(T_ETIKET + "\\d|(?:ve +)?\\d+(?:\\.\\d{3})?(?: *\\.|'[a-z]+)? *(?:sayi|nolu|numara)", '| *[(\\[] *\\d'), T_GENIS = tSon('(?:' + T_ETIKET + ')?(?:ve +)?\\d');
   // «… sayısında», «… tarihinde yayımlanan» sözünün hemen ardından gelen «5237 sayılı Kanun» yayımlanan mevzuatındır; etiketli numara ya da
   // bir ayırıcıdan sonra gelen «N sayılı» («… yayımlandı; 5237 sayılı») alınmaz
-  var T_NO_SAYILI = "(?:ve +)?\\d+(?: *\\.|'[a-z]+)? *(?:sayi|nolu|numara)";
+  var T_NO_SAYILI = "(?:ve +)?\\d+(?:\\.\\d{3})?(?: *\\.|'[a-z]+)? *(?:sayi|nolu|numara)";
   var T_YAZI = tSon(T_ETIKET + '\\d', '| *[(\\[.,\\/;:|#–—-] *' + T_NO_SAYILI);
   var A_TDUZ = new RegExp('(' + A_TARIH + ')(?:' + A_HG + ')? *(?:tarih(?:li|i|inde)?|gun(?:u|lu|unde)?)\\b(?: *,)? *' + A_RG + T_DAR, 'g');
   var A_TONCE = new RegExp(A_RG_N + ' *[:,]? *(?:\\( *)?(?:(?:tarihi?|\\bt *[.:]) *:? *)?(' + A_TARIH + ')(?:' + A_HG + ')?' +
@@ -123,7 +128,7 @@
     var bul = [], ilkYil = +V.bas.slice(0, 4), sonYil = +V.son.tarih.slice(0, 4);
     // [desen, tarih (yıl/sayı desenlerinde yıl), sayı, mükerrer grupları, M<k> grupları, «S» etiketi grubu (varsa 1. grup ibareden etikete
     //  kadarki kısımdır), gün adı grubu, numaradan önce «.», «/», «-» olamaz, yıl/sayı deseni]
-    [[A_DUZ, 1, 3, [4, 5, 6, 7], [], 0, 2], [A_KUNYE, 2, 4, [6], [5], 3, 0], [A_ONCE, 1, 3, [4, 5], [], 0, 2],
+    [[A_DUZ, 1, 3, [4, 5, 6, 7], [], 0, 2], [A_KUNYE, 2, 4, [6], [5], 3, 0], [A_ONCE, 1, 3, [4, 5, 6, 7], [], 0, 2],
       [A_TERS, 3, 1, [2, 5, 6, 7], [], 0, 4, true], [A_NO, 4, 1, [3, 6], [2, 5], 0, 0],
       [A_YIL_NO, 1, 2, [4], [3], 0, 0, false, true], [A_NO_YIL, 2, 1, [4], [3], 0, 0, false, true],
       [A_YIL_TERS, 1, 2, [3, 4, 5, 6], [], 0, 0, true, true]].forEach(function (d) {
