@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   function genislet(R) {
-  var I = R.ic, V = I.V, D = I.D, BAS = I.BAS, GUN_MS = 864e5, AY_RE = I.AY_RE, A_TARIH = I.A_TARIH;
+  var I = R.ic, V = I.V, D = I.D, BAS = I.BAS, GUN_MS = 864e5, AY_RE = I.AY_RE, A_TARIH = I.A_TARIH, ROMA = I.ROMA;
   var utc = R.utc, iki = I.iki, nokta = R.nokta, esc = R.esc, gunBilgisi = R.gunBilgisi, cozumle = R.cozumle, yanitlar = R.yanitlar,
     sonrakiKarti = I.sonrakiKarti, grupNot = I.grupNot, mukAd = I.mukAd;
 
@@ -96,12 +96,19 @@
     '(?: *(?:tarih(?:li|i|inde)?|gun(?:u|lu|unde)?)\\b *(?:sayi|nusha|yayimlan)[a-z]*\\b(?! *:? *\\d+\\b(?! *(?:sayili|numarali|nolu)))' + T_YAZI +
     '|(?!(?:' + A_HG_K + ')? *(?:tarih|gun)[a-z]*\\b)' + T_GENIS + ')', 'g');
   var A_KAPA = / *\)/y;
+  // [yıl (yazıldığı gibi), ay, gün, ay Roma rakamıyla yazıldıysa o rakam («XII»; #43)]
   function tarihParcalari(t) {
-    var m = t.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/) || t.match(/^(\d{1,2}) *[.\/-] *(\d{1,2}) *[.\/-] *(\d{4}|\d{2})$/);
+    var m = t.match(/^(\d{4})[-.\/](\d{1,2})[-.\/](\d{1,2})$/) || t.match(/^(\d{1,2}) *[.\/-] *(\d{1,2}) *[.\/-] *(\d{4}|\d{2})$/);
     if (m) return m[1].length === 4 ? [m[1], +m[2], +m[3]] : [m[3], +m[2], +m[1]];
+    if ((m = t.match(new RegExp('^(\\d{1,2}) *[. \\/-] *(' + I.ROMA_RE + ') *[. \\/-] *(\\d{4}|\\d{2})$')))) {
+      var r = m[2].toUpperCase();
+      return [m[3], ROMA.indexOf(r) + 1, +m[1], r];
+    }
     m = t.match(new RegExp('^(\\d{1,2}) *(?:\\. *)?(' + AY_RE + ')[a-z]* *,? *(\\d{4})$'));
     return [m[3], V.aylar[m[2]], +m[1]];
   }
+  // sorgunun tarihi: Roma rakamıyla yazılan ay sorguda da öyle kalır, kart bunu not eder (romaNot())
+  function sorguTarihi(t, yil) { return iki(t[2]) + '.' + (t[3] || iki(t[1])) + '.' + yil; }
   // ayikla() ile aynı, ama her atıfta numarası metindeki gibi (binlik ayırıcılı) yazılmış sorgu da var: denetle() kartın notu için
   // bunu çözümler
   function sorgulu(metin) {
@@ -132,17 +139,17 @@
         else if (muk) muk = (mk = muk.match(/^\d/)) ? 'M' + mk[0] : 'mükerrer';
         // gün adı yalnızca sorguya girer: kart, tarihe uymayan gün adını not eder (eslesmeKarti())
         var hg = d[6] && m[d[6]] ? ' ' + m[d[6]] : '';
-        var uc = bitis(m), t, yil, c, on;
+        var uc = bitis(m), t, yil, c, on, so;
         var no = +m[d[2]].replace(/\D/g, '');   // binlik ayırıcılı numara («25.611») birleştirilir
-        if (d[8]) on = m[d[1]] + '/';
+        if (d[8]) on = so = m[d[1]] + '/';
         else {
           t = tarihParcalari(m[d[1]]); yil = t[0];
           // iki haneli yıl, çözümleyicinin seçtiği dört haneli yıla yazılır; iki okuma da numarayla uyuşmuyorsa yazıldığı gibi kalır
           if (yil.length === 2 && (c = cozumle(iki(t[2]) + '.' + iki(t[1]) + '.' + yil + '/' + no)).tarih && !c.denendi) yil = c.tarih.slice(0, 4);
-          on = iki(t[2]) + '.' + iki(t[1]) + '.' + yil + '/';
+          on = iki(t[2]) + '.' + iki(t[1]) + '.' + yil + '/'; so = sorguTarihi(t, yil) + '/';
         }
         bul.push({ i: m.index, j: uc, atif: on + no + (muk ? ' ' + muk : ''),
-          sorgu: on + (m[d[2]].indexOf('.') >= 0 ? m[d[2]] : no) + (muk ? ' ' + muk : '') + hg });
+          sorgu: so + (m[d[2]].indexOf('.') >= 0 ? m[d[2]] : no) + (muk ? ' ' + muk : '') + hg });
       }
     });
     // yalnız tarih (#39): numaralı bir atfa ya da önce bulunan bir yalnız tarih atfına değen eşleşme alınmaz (atfı bölmez, gölgelemez);
@@ -154,7 +161,7 @@
         if (bul.some(function (b) { return b.i < uc && i0 < b.j; }) || A_TVE.test(f.slice(Math.max(0, i0 - 30), i0))) continue;
         if (yil.length === 2 && (c = cozumle(iki(t[2]) + '.' + iki(t[1]) + '.' + yil)).tarih && !c.adaylar) yil = c.tarih.slice(0, 4);
         on = iki(t[2]) + '.' + iki(t[1]) + '.' + yil;
-        bul.push({ i: i0, j: uc, atif: on, sorgu: on + (m[2] ? ' ' + m[2] : ''), yalniz: true });
+        bul.push({ i: i0, j: uc, atif: on, sorgu: sorguTarihi(t, yil) + (m[2] ? ' ' + m[2] : ''), yalniz: true });
       }
     });
     bul.sort(function (a, b) { return a.i - b.i || b.j - a.j; });

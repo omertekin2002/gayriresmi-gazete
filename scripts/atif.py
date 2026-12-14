@@ -166,8 +166,10 @@ class Cozumleyici:
         self.r_tarih_ay = _re(r'(\d{1,2})\s*(?:\.\s*)?(' + ay_re + r')[a-z]*\s*,?\s*(\d{4})')
         self.r_ay = _re(r'^(?:(' + ay_re + r')[a-z]*\s+(\d{4})|(\d{1,2})\s*[./]\s*(\d{4}))\Z')
         # ayikla() desenleri (bul.js A_TARIH; denetle.js A_DUZ, A_KUNYE, A_ONCE); katlı metinde boşluklar tek ' ' olduğundan \s kullanılmaz
-        tarih = (r'\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2} *\. *\d{1,2} *\. *' + _A_YIL + r'|\d{1,2} */ *\d{1,2} */ *' + _A_YIL
-                 + r'|\d{1,2} *- *\d{1,2} *- *' + _A_YIL + r'|\d{1,2} *(?:\. *)?(?:' + ay_re + r')[a-z]* *,? *\d{4})(?!\d)')
+        # issue #43: yıl önce («2001.11.22», «2001/11/22») ve Roma rakamıyla ay («8.XII.2001», «8 XII 2001»); yakalayan grup yok
+        tarih = (r'\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{4}(?:\.(?:0?[1-9]|1[0-2])\.|/(?:0?[1-9]|1[0-2])/)\d{1,2}|\d{1,2} *\. *\d{1,2} *\. *' + _A_YIL
+                 + r'|\d{1,2} */ *\d{1,2} */ *' + _A_YIL + r'|\d{1,2} *- *\d{1,2} *- *' + _A_YIL + r'|\d{1,2} *(?:\. *)?(?:' + ay_re + r')[a-z]* *,? *\d{4}'
+                 + r'|\d{1,2}(?:(?: *\. *R *\. *| */ *R */ *| *- *R *- *)Y| +R +\d{4})'.replace('R', _ROMA_RE).replace('Y', _A_YIL) + r')(?!\d)')
         self.r_duz = _re('(' + tarih + ')(?:' + _A_HG + ')? *' + _A_TARIHLI + r'(?: *,)? *(?:ve +)?(' + _A_SAYI + r')(?: *\(? *(' + _A_MUK + r') *\)?)? *sayili\b *'
                          r'(?:\(? *(' + _A_MUK + r') *\)? *)?' + _A_RG + r'(?: *\( *(' + _A_MUK + r') *\)| *[-–—] *(' + _A_MUK + r'))?')
         # künye: 1. grup ibareden «S» etiketine kadarki kısım; «S.»/«S:» yalnızca özgün metinde büyük S ise sayıdır (ayikla())
@@ -233,6 +235,7 @@ class Cozumleyici:
                                     r'((?:(?:\d{4}|[1-9]\x01\d{3}) */ *)?(?:' + _M_GRUP + r'|\d+))(?!\d|\x01| *[./-] *\d| *(?:\. *)?(?:' + ay_re + '))')
         self.r_kabul_tarihi = _re(r'kabul +tarihi *:? *(?:' + tarih + ')')
         self.r_tarih_ay_tam = _re(r'^(\d{1,2}) *(?:\. *)?(' + ay_re + r')[a-z]* *,? *(\d{4})\Z')
+        self.r_tarih_roma_tam = _re(r'^(\d{1,2}) *[. /-] *(' + _ROMA_RE + r') *[. /-] *(\d{4}|\d{2})\Z')
 
     # ------------------------------------------------------------------- bul.js yardımcıları
     def yol(self, p):
@@ -315,6 +318,11 @@ class Cozumleyici:
         """Binlik ayırıcıyla yazılmış numaranın nasıl okunduğunu söyleyen not («25.611 numarası 25611 olarak okundu.»)."""
         return f"{s['grup']} numarası {s['n']} olarak okundu." if s and s.get('grup') else ''
 
+    @staticmethod
+    def roma_not(s):
+        """bul.js romaNot() (issue #43): ayın Roma rakamıyla yazıldığını söyleyen not («Ay Roma rakamıyla yazılmış (XII → Aralık).»)."""
+        return f"Ay Roma rakamıyla yazılmış ({s['roma']} → {O.AY[_ROMA.index(s['roma'])]})." if s and s.get('roma') else ''
+
     def muk_ad(self, t, k):
         if self.V['kural'] == 'baskiyi_izle' and t is not None and t < self.V['gb'] and k == 1:
             return 'Mükerrer'
@@ -370,29 +378,31 @@ class Cozumleyici:
         if not q:
             return s
         t = alt = kisa = None
-        kalan = q
-        m = _ISO.search(q)
-        if m:
+        kalan, on = q, ''
+        if m := _ISO.search(q):
             t = [int(m[1]), int(m[2]), int(m[3])]
-        else:
-            m = _NOKTALI.search(q)
-            if m:
-                t = [int(m[4]), int(m[3]), int(m[1])]
-                if m[2] == '/' and int(m[1]) <= 12 and int(m[3]) <= 12 and m[1] != m[3]:
-                    alt = [int(m[4]), int(m[1]), int(m[3])]
-            else:
-                m = self.r_tarih_ay.search(q)
-                if m:
-                    t = [int(m[3]), V['aylar'][m[2]], int(m[1])]
-                else:
-                    # iki haneli yıl: «09.11.82», «12/10/04»; gün ya da ay hiçbir zaman sayı numarası sayılmaz
-                    m = _NOKTALI_KISA.search(q)
-                    if m:
-                        kisa, t = m[5], [int(m[5]), int(m[4]), int(m[2])]
-                        if m[3] == '/' and int(m[2]) <= 12 and int(m[4]) <= 12 and m[2] != m[4]:
-                            alt = [int(m[5]), int(m[2]), int(m[4])]
+        # yıl önce, noktalı ya da eğik çizgili («2001.11.22», «2001/11/22»; issue #43): ISO biçimi gibi; yıldan önce rakam ya da ayırıcı olamaz
+        elif m := _YIL_ONCE.search(q):
+            on, t = m[1], [int(m[2]), int(m[4]), int(m[5])]
+        elif m := _NOKTALI.search(q):
+            t = [int(m[4]), int(m[3]), int(m[1])]
+            if m[2] == '/' and int(m[1]) <= 12 and int(m[3]) <= 12 and m[1] != m[3]:
+                alt = [int(m[4]), int(m[1]), int(m[3])]
+        elif m := self.r_tarih_ay.search(q):
+            t = [int(m[3]), V['aylar'][m[2]], int(m[1])]
+        # Roma rakamıyla ay: «8.XII.2001», «22/XI/2001», «8 XII 2001», «09.XI.82»; iki yanda aynı ayırıcı, hiçbir zaman ay/gün okuması yok
+        elif m := _ROMA_TARIH.search(q):
+            on, s['roma'] = m[1], m[4].upper()
+            t = [int(m[5]), _ROMA.index(s['roma']) + 1, int(m[2])]
+            if len(m[5]) < 3:
+                kisa = m[5]
+        # iki haneli yıl: «09.11.82», «12/10/04»; gün ya da ay hiçbir zaman sayı numarası sayılmaz
+        elif m := _NOKTALI_KISA.search(q):
+            on, kisa, t = m[1], m[5], [int(m[5]), int(m[4]), int(m[2])]
+            if m[3] == '/' and int(m[2]) <= 12 and int(m[4]) <= 12 and m[2] != m[4]:
+                alt = [int(m[5]), int(m[2]), int(m[4])]
         if m and t:
-            kalan = q.replace(m[0], m[1] + ' ' if kisa is not None else ' ', 1)
+            kalan = q.replace(m[0], on + ' ', 1)
         # işaretli binlik grupları tarih ayrıldıktan sonra, kalan kısımda birleştirilir; ilk: her numaranın kalan kısımdaki ilk yazılışı
         # (gruplu yazıldıysa «25.611», düz yazıldıysa ''): not, seçilen numaranın kendi yazılışına bağlıdır
         yazilis, kayma = {}, [0]
@@ -526,9 +536,7 @@ class Cozumleyici:
             ek.append(f"Yazdığınız gün adı ({O.GUN[s['gun']]}) bu tarihle uyuşmuyor.")
         if s and s.get('rumi'):
             ek.append(f"Rumi {s['rumi']} yılı miladi {_parca(t)[0]} olarak okundu.")
-        kn = self.kisa_not(s, t)
-        if kn:
-            ek.append(kn)
+        ek += [x for x in (self.roma_not(s), self.kisa_not(s, t)) if x]
         if b['tur'] == 'once':
             return _kart('tarih', '', [gunlu(t), V['kurulus']] + ek, [['Sayı 1', self.sayi_url(1)]], ek, tarih=t)
         if b['tur'] == 'sonra':
@@ -559,7 +567,7 @@ class Cozumleyici:
 
     def eslesme_karti(self, t, n, s):
         b, nb, k = self.gun_bilgisi(t), self.sayi_tarihi(n), s.get('k')
-        not_, kn, gn = '', self.kisa_not(s, t), self.grup_not(s)
+        not_, rn, kn, gn = '', self.roma_not(s), self.kisa_not(s, t), self.grup_not(s)
         # tarih ile sayı uyuşsa da yazılan gün adı tarihe uymuyorsa söylenir (tarih_karti() ile aynı not); sonuç yine uyuşur
         wn = f"Yazdığınız gün adı ({O.GUN[s['gun']]}) bu tarihle uyuşmuyor." if s.get('gun') is not None and s['gun'] != hafta_gunu(t) else ''
         # yalnız mükerrer yayımlanan gün (istisna): atıftaki numara o günün mükerrerlerinden biriyse uyuşur
@@ -576,7 +584,7 @@ class Cozumleyici:
                     not_ = f'Sıra yazılmamış; bu tarihte bu numaranın {len(bu)} mükerreri var, ilki açılıyor.'
             if sec:
                 ad = self.muk_ad(t, sec)
-                notlar = [f"Asıl sayı {n} başka bir günde yayımlandı: {gunlu(nb['tarih'])}.", not_, wn, kn, gn]
+                notlar = [f"Asıl sayı {n} başka bir günde yayımlandı: {gunlu(nb['tarih'])}.", not_, wn, rn, kn, gn]
                 return _kart('eslesme', 'uyusur', ['✓ Tarih ile sayı uyuşuyor', f'Sayı {n} · {ad} · {gunlu(t)}', aile_metni(n, nb['muk'])]
                              + [x for x in notlar if x], [[f'{n} {ad} sayfasını aç', self.sayi_url(n, sec)]], notlar,
                              sayi=n, mukerrer=sec, mukerrer_adi=ad, tarih=t)
@@ -590,7 +598,7 @@ class Cozumleyici:
             if not (k and k <= b['muk'] and self.baska_gun(n, k)):
                 # atıftaki mükerrer listede yok: tarih ile asıl sayı uyuşsa da atıf doğrulanamaz; nötr kart, asıl sayının sayfası (issue #37)
                 if k and k > b['muk']:
-                    notlar = [self.muk_yok(b['muk'], k), self.muk_kapsam(), wn, kn, gn]
+                    notlar = [self.muk_yok(b['muk'], k), self.muk_kapsam(), wn, rn, kn, gn]
                     return _kart('eslesme', '', ['Tarih ile asıl sayı uyuşuyor; atıftaki mükerrer listede yok', f'Sayı {n} · {gunlu(t)}',
                                                  aile_metni(n, b['muk'])] + [x for x in notlar if x],
                                  [[f'{n} sayfasını aç', self.sayi_url(n)]], notlar, sayi=n, mukerrer=0, tarih=t)
@@ -599,8 +607,8 @@ class Cozumleyici:
                 h = k if k and k <= b['muk'] else 0
                 ad = self.muk_ad(t, h) if h else None
                 return _kart('eslesme', 'uyusur', ['✓ Tarih ile sayı uyuşuyor', f'Sayı {n}' + (f' · {ad}' if ad else '') + f' · {gunlu(t)}',
-                                                   aile_metni(n, b['muk'])] + [x for x in (not_, wn, kn, gn) if x],
-                             [[f'{n}' + (f' {ad}' if ad else '') + ' sayfasını aç', self.sayi_url(n, h)]], [not_, wn, kn, gn],
+                                                   aile_metni(n, b['muk'])] + [x for x in (not_, wn, rn, kn, gn) if x],
+                             [[f'{n}' + (f' {ad}' if ad else '') + ' sayfasını aç', self.sayi_url(n, h)]], [not_, wn, rn, kn, gn],
                              sayi=n, mukerrer=h, mukerrer_adi=ad, tarih=t)
         satirlar, eylem, notlar = [], [], []
         mt = self.baska_gun(n, k) if nb and k and k <= nb['muk'] else None
@@ -631,7 +639,7 @@ class Cozumleyici:
             satirlar.append(f"{nokta(t)} tarihinde yalnız {b['liste'][0][0]} numaralı sayının mükerreri yayımlandı.")
         else:
             satirlar.append(f'{nokta(t)} listenin kapsamı dışında.')
-        for x in (kn, gn):
+        for x in (rn, kn, gn):
             if x:
                 satirlar.append(x)
                 notlar.append(x)
@@ -753,11 +761,15 @@ class Cozumleyici:
 
     # ------------------------------------------------------------------- metindeki atıflar (denetle.js ayikla(), denetle())
     def tarih_parcalari(self, t):
+        """(yıl (yazıldığı gibi), ay, gün, ay Roma rakamıyla yazıldıysa o rakam («XII»; issue #43) ya da None)."""
         m = _A_ISO.search(t) or _A_NOKTALI.search(t)
         if m:
-            return (m[1], int(m[2]), int(m[3])) if len(m[1]) == 4 else (m[3], int(m[2]), int(m[1]))
+            return (m[1], int(m[2]), int(m[3]), None) if len(m[1]) == 4 else (m[3], int(m[2]), int(m[1]), None)
+        if m := self.r_tarih_roma_tam.search(t):
+            r = m[2].upper()
+            return (m[3], _ROMA.index(r) + 1, int(m[1]), r)
         m = self.r_tarih_ay_tam.search(t)
-        return (m[3], self.V['aylar'][m[2]], int(m[1]))
+        return (m[3], self.V['aylar'][m[2]], int(m[1]), None)
 
     def ayikla(self, metin):
         """Metindeki Resmî Gazete atıfları, metin sırasıyla: [{bas, son, metin, atif}]. bas/son özgün metindeki yerlerdir
@@ -804,17 +816,19 @@ class Cozumleyici:
                     muk = 'M' + muk[0] if muk[0] in '0123456789' else 'mükerrer'
                 no = int(_RAKAM_DISI.sub('', m[gs]))   # binlik ayırıcılı numara («25.611») birleştirilir
                 if yilli:
-                    on = f'{m[gt]}/'   # yıl/sayı: atıf «yıl/sayı» biçiminde (ters sırada yazılmış olsa da)
+                    on = so = f'{m[gt]}/'   # yıl/sayı: atıf «yıl/sayı» biçiminde (ters sırada yazılmış olsa da)
                 else:
-                    y, ay, gun = self.tarih_parcalari(m[gt])
+                    y, ay, gun, rom = self.tarih_parcalari(m[gt])
                     # iki haneli yıl, çözümleyicinin seçtiği dört haneli yıla yazılır; iki okuma da numarayla uyuşmuyorsa yazıldığı gibi kalır
                     if len(y) == 2:
                         c = self.cozumle(f'{gun:02d}.{ay:02d}.{y}/{no}')
                         if c.get('tarih') and not c.get('denendi'):
                             y = c['tarih'][:4]
                     on = f'{gun:02d}.{ay:02d}.{y}/'
+                    # Roma rakamıyla yazılan ay sorguda da öyle kalır: kart bunu not eder (roma_not())
+                    so = f'{gun:02d}.{rom or f"{ay:02d}"}.{y}/'
                 bul.append({'i': m.start(), 'j': bitis(m), 'atif': f'{on}{no}' + (f' {muk}' if muk else ''),
-                            'sorgu': f'{on}{m[gs] if "." in m[gs] else no}' + (f' {muk}' if muk else '')
+                            'sorgu': f'{so}{m[gs] if "." in m[gs] else no}' + (f' {muk}' if muk else '')
                             # gün adı yalnızca sorguya girer: kart, tarihe uymayan gün adını not eder (eslesme_karti())
                             + (f' {m[gg]}' if gg and m[gg] else '')})
         # yalnız tarih (issue #39): numaralı bir atfa ya da önce bulunan bir yalnız tarih atfına değen eşleşme alınmaz (atfı bölmez,
@@ -824,13 +838,14 @@ class Cozumleyici:
                 i0, uc = m.start(), bitis(m)
                 if any(b['i'] < uc and i0 < b['j'] for b in bul) or _A_TVE.search(f[max(0, i0 - 30):i0]):
                     continue
-                y, ay, gun = self.tarih_parcalari(m[1])
+                y, ay, gun, rom = self.tarih_parcalari(m[1])
                 if len(y) == 2:
                     c = self.cozumle(f'{gun:02d}.{ay:02d}.{y}')
                     if c.get('tarih') and not c.get('adaylar'):
                         y = c['tarih'][:4]
                 on = f'{gun:02d}.{ay:02d}.{y}'
-                bul.append({'i': i0, 'j': uc, 'atif': on, 'sorgu': on + (f' {m[2]}' if m[2] else ''), 'yalniz': True})
+                bul.append({'i': i0, 'j': uc, 'atif': on, 'sorgu': f'{gun:02d}.{rom or f"{ay:02d}"}.{y}' + (f' {m[2]}' if m[2] else ''),
+                            'yalniz': True})
         bul.sort(key=lambda b: (b['i'], -b['j']))
         out, son = [], -1
         for b in bul:
@@ -906,13 +921,19 @@ _A_RG_N = _A_RG.replace(r"\brg\b(?:'[a-z]+)?", r"\brg\b(?:'[a-z]+|\.)?")
 _A_HG = r'(?: *,)? *(pazartesi|cumartesi|carsamba|persembe|pazar|sali|cuma)\b'
 _A_HG_K = r'(?: *,)? *(?:pazartesi|cumartesi|carsamba|persembe|pazar|sali|cuma)\b'   # yakalamayan
 _A_TARIHLI = r'(?:tarih(?:li|i)?|gun(?:lu)?)\b'   # «tarihli», «tarih», «günlü», «gün»
-_A_ISO = _re(r'^(\d{4})-(\d{1,2})-(\d{1,2})\Z')
+_A_ISO = _re(r'^(\d{4})[-./](\d{1,2})[-./](\d{1,2})\Z')   # yıl önce: ISO, «2001.11.22», «2001/11/22» (issue #43)
 _A_NOKTALI = _re(r'^(\d{1,2}) *[./-] *(\d{1,2}) *[./-] *(\d{4}|\d{2})\Z')
 _MEVZUAT = _re(r'\b(kanun|kanunu|karari|kararname|khk|cbk|yonetmelik|teblig|genelge)\b')
 _DUSTUR = _re(r'(?:tertip|cilt) *\.? *:? *\d+(?!\d)')
 _SON = _re(r'^(son|en son|sonuncu|son sayi|bugun|bugunku|guncel)\Z')
 _ISO = _re(r'(\d{4})-(\d{1,2})-(\d{1,2})')
 _NOKTALI = _re(r'(\d{1,2})\s*([./-])\s*(\d{1,2})\s*\2\s*(\d{4})')
+# issue #43 (bul.js ROMA, ROMA_RE): yıl önce noktalı ya da eğik çizgili tarih; Roma rakamıyla ay, yalnız gün-ay-yıl üçlüsünün ortasında
+_YIL_ONCE = _re(r'(^|[^\d./-])(\d{4})([./])(0?[1-9]|1[0-2])\3(\d{1,2})(?!\d)')
+_ROMA = 'I II III IV V VI VII VIII IX X XI XII'.split()
+_ROMA_RE = r'(?:i[vx]|v?i{1,3}|v|xi{0,2})(?![a-z])'
+# boşlukla ayrılmışsa yıl dört hanedir: «3 X 28» bir çarpımdır
+_ROMA_TARIH = _re(r'(^|\D)(\d{1,2}) *([./-]|(?= +' + _ROMA_RE + r' +\d{4}) ) *(' + _ROMA_RE + r') *\3 *(\d{4}|\d{2})(?!\d)')
 _NOKTALI_KISA = _re(r'(^|\D)(\d{1,2})\s*([./-])\s*(\d{1,2})\s*\3\s*(\d{2})(?!\d)')
 _YIL = _re(r'^(\d{4})\s*(?:yili|yil)\Z')
 _GUN = _re(r'\b(pazartesi|cumartesi|carsamba|persembe|pazar|sali|cuma)\b')

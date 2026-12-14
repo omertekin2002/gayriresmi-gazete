@@ -71,6 +71,14 @@ EK_GIRDILER = [
     'RG 2026/99999', 'RG 2025/99999', '2004/25611 2005/1', 'RG 1800/25611', '2004/25611 sayılı Kanun', 'Karar Sayısı: 2004/25611',
     '30473 2. Mük', '30473 Mük.', 'RG 09.07.2018/30473 Mük', 'RG 2018/30473 2. Mük', 'RG 2018/30473 M9', 'RG 1927/588 Mükerrer',
     'RG 09.11.1982/17863 Mükerrer', 'RG 09.11.1982/17863 2. Mükerrer Pazartesi', '09.11.82/17863 M3', 'RG 12.10.2004/25.611 M2',
+    # issue #43: Roma rakamıyla ay, yıl önce noktalı ya da eğik çizgili tarih
+    '8.xii.2001', '8.Xii.2001', '8 XII 2001 Cumartesi', '8 XII 2001 Pazartesi 24607', '8.XII.1337', '28.II.1337', '31.II.2001', '8.XIII.2001',
+    '8.IIII.2001', '8.XII 2001', '8.XII-2001', '8XII2001', '123.XII.2001', '8.XII.20011', 'RG 08.XII.2001/24607 M1', 'RG 8.XII.2001/24.607',
+    '09.XI.82 M1', '15.VII.21', '15.VII.21/31542', '15.VII.21/123', '1.I.21/1', 'RG 9.XI.1982 / 17863 / M1', '12.X.2004 Salı', 'XII 2001',
+    'Aralık XII 2001', 'V. 5 2001', 'MCMXCIX', 'Kabul Tarihi: 22.XI.2001 RG 8.XII.2001/24607', 'Karar Sayısı: 12.XI.2004',
+    '22.XI.2001 tarihli ve 4721 sayılı Kanun RG 8.XII.2001/24607', '2001.11.22/24607', '2001.11.22 Perşembe', '2001.13.22', '2001.02.30',
+    '2001.1.5', '1337.12.08', '2001.11.223', '12.10.2004/11/22', 'RG 07.02.1921/1/2', '1921/1/2', 'RG 2004/12/25611', '2004/12/3 M1',
+    'x2001.11.22', '2001.11.22.05', '22.11.2001 2001/11/22', '3 X 28', '2 x 50', '8 XII 01', '8 XII 20011', '8.XII.01', '3 X 28 ve 8 XII 2001',
 ]
 # Metin denetimi (ayikla, denetle) için ek girdiler: Unicode boşluklar, satır sonları, İ/ı, ekler, ayrık yazılmış işaretler,
 # astral karakterler (JavaScript yerleri UTF-16 birimiyle sayar: onlarda yalnızca alıntılar karşılaştırılır).
@@ -132,6 +140,13 @@ EK_METINLER = [
     '2004/25611 sayılı RG (Mükerrer)', 'RG 2004/12 madde 3', 'RG 2004/12', 'RG 2004/25611 (2. Mükerrer)', 'Resmî Gazete 2004/25.611',
     "RG'de 2004/25611", 'x.2004/25611 sayılı Resmî Gazete', 'RG 2004 / 25611 Mük.', 'RG 2004/25611 numaralı', 'RG 1921/1 ve RG 1920/1',
     'RG' + ' ' * 300 + '2004/' + ' ' * 300 + 'x', '2004/' + ' ' * 300 + '25611 sayılı' + ' ' * 300 + 'x',
+    # issue #43: Roma rakamıyla ay, yıl önce tarih
+    'RG\n8.XII.2001,\nS.\n24607', 'RG 8\u00a0XII\u00a02001 / 24607', "Resmî Gazete'nin 8 XII 2001 tarihli ve 24607 sayılı nüshasında",
+    '24607 sayılı ve 8.XII.2001 tarihli Resmî Gazete', 'RG 24607 / 8.XII.2001', 'RG 8.XII.2001 (24607 (Mükerrer))', 'RG 09.XI.82/17863 M1',
+    'RG 15.VII.21/123', 'RG 15.VII.21', 'RG 8.XII.1337', 'RG 31.II.2001', 'RG 2001.11.22', 'RG 2001/11/22 tarihli Yönetmelik', '2001.11.22 tarihli Resmî Gazete',
+    'RG 2004/12/25611', 'RG 2004/12/3', 'RG 12.10.2004/11/22', 'Kabul Tarihi: 22.XI.2001', 'RG 8.XII.2001 tarihli ve 4721 sayılı Kanun',
+    'Cilt XI, s. 22 (RG 8.XII.2001/24607)', 'RG C. XI 2001', 'RG 5/I/2001', 'RG 5 I 2001 tarihinde', 'RG 3 X 28', 'RG 3 X 28/17863', 'RG 8 XII 01/24607',
+    'RG' + ' ' * 300 + '8' + ' ' * 300 + 'xii' + ' ' * 300 + '2001' + ' ' * 300 + 'x', 'RG 8 ' + ' ' * 600 + 'XII 2001',
 ]
 # issue #27: denetim_csv()/denetimCsv() için elle kurulmuş denetim sonuçları. ayikla() bunları üretemez (alıntı hep bir tarih ya da
 # ibareyle başlar; «"», satır sonu ya da formül işareti taşımaz); tırnaklama ve formül koruması yine de iki dilde aynı sınanır.
@@ -671,6 +686,64 @@ class Beklentiler(Ortak):
                 self.assertIn(self.R.muk_kapsam(), y[0]['notlar'])
                 self.assertEqual(self.R.denetle(q)[0]['sonuc'], 'cozulemedi')
         self.assertEqual(self.R.yanitlar('09.11.1982 tarihli ve 17863 (Mükerrer) sayılı Resmî Gazete')[0]['sinif'], 'uyusur')
+
+    def test_roma_rakamiyla_ay_ve_yil_once(self):
+        # issue #43: «8.XII.2001» ve «2001.11.22» tarih olarak okunur; ay Roma rakamıyla yazıldıysa kart bunu söyler
+        c = self.R.cozumle
+        self.assertEqual(c('RG 8.XII.2001, S. 24607'), {'ham': 'RG 8.XII.2001, S. 24607', 'roma': 'XII', 'tarih': '2001-12-08', 'n': 24607})
+        self.assertEqual(c('09.XI.82'), {'ham': '09.XI.82', 'roma': 'XI', 'kisa': '82', 'tarih': '1982-11-09'})
+        self.assertEqual(c('15.VII.21'), {'ham': '15.VII.21', 'roma': 'VII', 'kisa': '21', 'tarih': '2021-07-15', 'adaylar': ['2021-07-15', '1921-07-15']})
+        self.assertEqual(c('28.II.1337'), {'ham': '28.II.1337', 'roma': 'II', 'rumi': 1337, 'tarih': '1921-02-28'})
+        self.assertEqual(c('31.II.2001'), {'ham': '31.II.2001', 'roma': 'II', 'gecersiz': True})
+        self.assertEqual(c('8/XII/2001'), {'ham': '8/XII/2001', 'roma': 'XII', 'tarih': '2001-12-08'})   # ay/gün okuması yok
+        self.assertEqual(c('RG 2001.11.22, S. 24607'), {'ham': 'RG 2001.11.22, S. 24607', 'tarih': '2001-11-22', 'n': 24607})
+        self.assertEqual(c('2001/11/22'), {'ham': '2001/11/22', 'tarih': '2001-11-22'})
+        self.assertEqual(c('2001.02.30'), {'ham': '2001.02.30', 'gecersiz': True})
+        for q, beklenen in (('22 XI 2001', '2001-11-22'), ('8. XII. 2001', '2001-12-08'), ('8-XII-2001', '2001-12-08'), ('8.xii.2001', '2001-12-08'),
+                            ('RG 2001/11/22/24607', '2001-11-22'), ('1337.12.08', '1921-12-08')):
+            with self.subTest(q=q):
+                self.assertEqual(c(q).get('tarih'), beklenen)
+        # tarih sayılmayanlar: üçlü dışındaki Roma rakamı, karışık ayırıcı, geçersiz ay, yıldan önce ayırıcı; yıl/sayı atfı değişmez
+        for q in ('Madde 5/I', 'fıkra II', 'Cilt XI, s. 22', 'XII. Dönem', 'Ek-I', 'C. XI 2001', '8.XII 2001', '8.XIII.2001', '8.IIII.2001',
+                  '123.XII.2001', '2001.13.22', '2001.11.223', '3 X 28', '2 x 50', '54 X 600', '8 XII 01'):
+            with self.subTest(q=q):
+                self.assertNotIn('tarih', c(q))
+                self.assertNotIn('roma', c(q))
+        self.assertEqual(c('RG 2004/25611'), {'ham': 'RG 2004/25611', 'yilAtif': 2004, 'n': 25611})
+        self.assertEqual(c('RG 25611/2004'), {'ham': 'RG 25611/2004', 'yilAtif': 2004, 'n': 25611})
+        self.assertEqual(c('12.10.2004/11/22')['tarih'], '2004-10-12')   # yıldan önce ayırıcı: yıl önce tarih değil
+        self.assertEqual(c('RG 07.02.1921/1/2')['tarih'], '1921-02-07')
+        self.assertEqual(c('RG 2004/12/25611').get('tarih'), '2561-12-04')   # günün sonrası rakamla sürer: önceki okuma değişmez
+        self.assertEqual(c('22.XI.2001 tarihli ve 4721 sayılı Türk Medeni Kanunu'),
+                         {'ham': '22.XI.2001 tarihli ve 4721 sayılı Türk Medeni Kanunu', 'mevzuat': True, 'mevzuatNo': '4721'})
+        # kartlar: not yalnız Roma rakamıyla yazılmış ayda
+        not_ = 'Ay Roma rakamıyla yazılmış (XII → Aralık).'
+        y = self.R.yanitlar('RG 8.XII.2001, S. 24607')
+        self.assertEqual([(x['tur'], x['sinif'], x['sayi'], x['tarih'], x['notlar']) for x in y], [('eslesme', 'uyusur', 24607, '2001-12-08', [not_])])
+        self.assertEqual(self.R.yanitlar('8 XII 2001')[0]['notlar'], [not_])
+        y = self.R.yanitlar('22.XI.2001 tarihli ve 24607 sayılı Resmî Gazete')[0]
+        self.assertEqual((y['sinif'], y['tarihteki_sayi'], y['notlar']), ('uyusmaz', 24591, ['Ay Roma rakamıyla yazılmış (XI → Kasım).']))
+        self.assertEqual(self.R.yanitlar('09.XI.82')[0]['notlar'], ['Ay Roma rakamıyla yazılmış (XI → Kasım).', '82 yılı 1982 olarak okundu.'])
+        self.assertEqual(self.R.yanitlar('8.12.2001')[0]['notlar'], [])
+        self.assertEqual(self.R.yanitlar('2001.11.22')[0]['notlar'], [])
+        self.assertEqual([x['tur'] for x in self.R.yanitlar('22.XI.2001 tarihli ve 4721 sayılı Türk Medeni Kanunu')], ['yardim'])
+        # /denetle/: atıf gg.aa.yyyy biçiminde, kart arama kutusununki (Roma rakamı notuyla)
+        m = ("4721 sayılı Kanun (RG 8.XII.2001, S. 24607); 22.XI.2001 tarihli ve 4721 sayılı Türk Medeni Kanunu; RG 2001.11.22/24607; "
+             "8.XII.2001 tarihli ve 24607 sayılı Resmî Gazete; RG 22.XI.2001; Madde 5/I, fıkra II, Cilt XI, s. 22, XII. Dönem, Ek-I")
+        ds = self.R.denetle(m)
+        self.assertEqual([(d['metin'], d['atif'], d['sonuc']) for d in ds], [
+            ('RG 8.XII.2001, S. 24607', '08.12.2001/24607', 'uyusur'), ('RG 2001.11.22/24607', '22.11.2001/24607', 'uyusmaz'),
+            ('8.XII.2001 tarihli ve 24607 sayılı Resmî Gazete', '08.12.2001/24607', 'uyusur'), ('RG 22.XI.2001', '22.11.2001', 'tarih')])
+        self.assertEqual(ds[0]['kart'], self.R.yanitlar('RG 8.XII.2001, S. 24607')[0])
+        self.assertEqual(ds[0]['kopya'], '08.12.2001 tarihli ve 24607 sayılı Resmî Gazete')
+        self.assertEqual(ds[3]['kart']['notlar'], ['Ay Roma rakamıyla yazılmış (XI → Kasım).'])
+        self.assertEqual(ds[1]['kart']['notlar'], [])
+        satirlar = list(csv.reader(io.StringIO(A.denetim_csv(ds, 'https://k'), newline='')))
+        self.assertEqual(satirlar[1], ['1', 'RG 8.XII.2001, S. 24607', '08.12.2001/24607', 'uyuşuyor', '08.12.2001 tarihli ve 24607 sayılı Resmî Gazete',
+                                       'https://k/sayi/24607/'])
+        # iki haneli yıl Roma rakamıyla ayda da çözülen yıla yazılır
+        self.assertEqual([x['atif'] for x in self.R.ayikla('RG 09.XI.82/17863; RG 15.VII.21/123; RG 15.VII.21/31542')],
+                         ['09.11.1982/17863', '15.07.21/123', '15.07.2021/31542'])
 
     def test_ayikla_kisaltmalar_ve_ibare_once(self):
         # issue #18: «RG: tarih, S. sayı», ibare önce gelen düzyazı, ayraç içinde tarih-sayı, «Mük.»
