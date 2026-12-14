@@ -445,10 +445,12 @@ class Site:
     def rg_veri(self):
         return self.v.arama_verisi(self.kural, self.onek)   # scripts/atif.py da aynı veriyi kullanır
 
-    def veri_betigi(self):
+    def veri_betigi(self, denetim=False):
+        """Çözümleyici verisi ve bul.js; denetim=True ise ardından /denetle/ çıkarıcısı denetle.js (yalnızca /denetle/ sayfası)."""
         js = json.dumps(self.rg_veri(), ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/')
         return (f'<script id="rg-veri" type="application/json">{js}</script>\n'
-                f'<script src="{self.u("/assets/bul.js")}" defer></script>\n')
+                f'<script src="{self.u("/assets/bul.js")}" defer></script>\n' +
+                (f'<script src="{self.u("/assets/denetle.js")}" defer></script>\n' if denetim else ''))
 
     def ornekler(self):
         v = self.v
@@ -532,7 +534,7 @@ class Site:
         self.sayfa('/denetle/', 'Metindeki atıfları denetle' + UNLEM,
                    "Bir metindeki bütün Resmî Gazete atıflarının tarihini ve sayısını listeyle karşılaştırır; metin tarayıcıdan çıkmaz. "
                    "Resmî değildir.", govde, 'diger', harita='genel', govde_sinifi='ana',
-                   betikler=self.veri_betigi() + f'<script src="{self.u("/assets/kopyala.js")}" defer></script>\n')
+                   betikler=self.veri_betigi(denetim=True) + f'<script src="{self.u("/assets/kopyala.js")}" defer></script>\n')
 
     def bulunamadi_sayfasi(self):
         govde = self.sablon_govde('404.html')
@@ -616,7 +618,7 @@ class Site:
         self.yaz('robots.txt', f'User-agent: *\nDisallow: {self.onek}/ara/\n\nSitemap: {self.mutlak("/sitemap.xml")}\n', 'harita')
 
     def varliklar(self):
-        for ad in ('site.css', 'bul.js', 'kopyala.js', 'simge.svg'):
+        for ad in ('site.css', 'bul.js', 'denetle.js', 'kopyala.js', 'simge.svg'):
             with open(os.path.join(VARLIK, ad), 'rb') as f:
                 self.yaz(f'assets/{ad}', f.read(), 'varlik')
         self.yaz('.nojekyll', '', 'varlik')
@@ -904,14 +906,16 @@ def js_sinamalari(site, vek):
         with open(oy, 'w', encoding='utf-8') as f:
             json.dump({'ornek': [o['q'] for o in ornek], 'katla': [a for a, _ in vek], 'metin': [o['metin'] for o in metinler]}, f,
                       ensure_ascii=False)
+        # /denetle/ işlevleri (denetle(), isaretle(), denetimCsv()) denetle.js'tedir: bul.js'in çözümleyicisine eklenir
         betik = ("const fs=require('fs');const kur=require(process.argv[1]);const V=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));"
-                 "const O=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));const R=kur(V);"
+                 "const O=JSON.parse(fs.readFileSync(process.argv[3],'utf8'));const R=require(process.argv[4])(kur(V));"
                  "const out=O.ornek.map(q=>{const k=R.yanitlar(q);return {n:k.length,href:k.length?k[0].href:null,html:k.map(x=>x.html).join('')};});"
                  "const ds=O.metin.map(m=>R.denetle(m));"
                  "const den=ds.map(x=>x.map(d=>({atif:d.atif,sonuc:d.sonuc,metin:d.metin,html:d.kart.html})));"
                  "const isa=O.metin.map((m,i)=>R.isaretle(m,ds[i]));const csv=O.metin.concat(['']).map(m=>R.denetimCsv(R.denetle(m),'https://ornek.org'));"
                  "process.stdout.write(JSON.stringify({out:out,katla:O.katla.map(R.katla),denetle:den,isaretle:isa,csv:csv}));")
-        r = subprocess.run([node, '-e', betik, os.path.join(VARLIK, 'bul.js'), vy, oy], capture_output=True, text=True)
+        r = subprocess.run([node, '-e', betik, os.path.join(VARLIK, 'bul.js'), vy, oy, os.path.join(VARLIK, 'denetle.js')],
+                           capture_output=True, text=True)
     if r.returncode:
         return [('ayrıştırıcı örnekleri (JavaScript) çalıştı', False, r.stderr[-400:])]
     js = json.loads(r.stdout)
@@ -966,7 +970,7 @@ CSV_SONUCLAR = ('uyuşuyor', 'uyuşmuyor', 'yalnız tarih', 'çözülemedi')
 
 
 def csv_denetimi(c, atiflar):
-    """/denetle/ «CSV olarak indir» dosyası (bul.js denetimCsv(); BOM'u indirme ekler): csv modülüyle okunur, ilk satır başlık,
+    """/denetle/ «CSV olarak indir» dosyası (denetle.js denetimCsv(); BOM'u indirme ekler): csv modülüyle okunur, ilk satır başlık,
     atıf başına bir satır (sırası ve atfı metindeki gibi), her satırda altı hücre, sonuç dört sonuç adından biri; «\\n» ile biter.
     Sorunları döndürür."""
     if not c.endswith('\n') or c.startswith('\ufeff'):
@@ -1043,7 +1047,7 @@ ISARET_SIMGE = {'uyusur': ('✓', 'uyuşuyor'), 'uyusmaz': ('✕', 'uyuşmuyor')
 
 
 def isaret_denetimi(metin, ds, h):
-    """/denetle/ işaretli metni (bul.js isaretle()): her atıf için sırasıyla bir işaret (sınıfı satırın sonucu, kimliği ve
+    """/denetle/ işaretli metni (denetle.js isaretle()): her atıf için sırasıyla bir işaret (sınıfı satırın sonucu, kimliği ve
     bağlantısı satır numarası, içi alıntının kendisi, sonucu simge ve yazıyla); işaretler çıkarılınca geriye özgün metnin
     kaçırılmış hâli kalır: metinden gelen hiçbir «<» ya da «>» HTML olarak yorumlanmaz. Sorunları döndürür."""
     sorun, isaretler = [], ISARET.findall(h)
@@ -1064,6 +1068,22 @@ def isaret_denetimi(metin, ds, h):
     return sorun
 
 
+DENETLE_JS = re.compile(r'<script src="[^"]*/assets/denetle\.js"')
+BUL_JS = re.compile(r'<script src="[^"]*/assets/bul\.js"')
+# bul.js'te tanımlanmaması gereken /denetle/ işlevleri: tanım (function ad) ya da dışa verme (ad: ad)
+CIKARICI = re.compile(r'\bfunction (ayikla|sorgulu|denetle|isaretle|denetimCsv|harfKatla)\b|\b(?:ayikla|sorgulu|denetle|isaretle|denetimCsv): ')
+
+
+def denetle_js_denetimi(denetimli):
+    """/denetle/ çıkarıcısı (denetle.js) yalnızca /denetle/ sayfasından ve bul.js'ten sonra yüklenir (ikisi de defer; denetle.js
+    bul.js'in koyduğu çözümleyiciyi kullanır). denetimli: denetle.js'e başvuran sayfalar, (göreli yol, HTML)."""
+    if [y for y, _ in denetimli] != [os.path.join('denetle', 'index.html')]:
+        return False
+    s = denetimli[0][1]
+    b, d = BUL_JS.search(s), DENETLE_JS.search(s)
+    return bool(b and d and b.start() < d.start() and len(DENETLE_JS.findall(s)) == 1)
+
+
 ATTR = re.compile(r'(?:href|src)="([^"]*)"')
 ID = re.compile(r'\bid="([^"]+)"')
 
@@ -1076,7 +1096,7 @@ def cikti_denetimi(site, tam):
         for f in fs:
             if f.endswith('.html'):
                 htmller.append(os.path.join(d, f))
-    basliksiz, og_kotu, yasak, dipnotsuz, canli = [], [], [], [], []
+    basliksiz, og_kotu, yasak, dipnotsuz, canli, denetimli = [], [], [], [], [], []
     baglantilar = collections.defaultdict(set)
     for tam_yol in htmller:
         s = _metin(tam_yol)
@@ -1089,6 +1109,8 @@ def cikti_denetimi(site, tam):
             og_kotu.append(tam_yol)
         if 'class="atif"' in s and 'resmî değildir' not in html.unescape(re.search(r'data-dipnot="([^"]*)"', s).group(1)):
             dipnotsuz.append(tam_yol)
+        if DENETLE_JS.search(s):
+            denetimli.append((os.path.relpath(tam_yol, kok), s))
         temiz = re.sub(r'<span class="veri">.*?</span>', ' ', s, flags=re.S)
         temiz = re.sub(r'<script\b.*?</script>', ' ', temiz, flags=re.S)
         canli += [(os.path.relpath(tam_yol, kok), x) for x in canli_bolge_denetimi(temiz)]
@@ -1107,6 +1129,11 @@ def cikti_denetimi(site, tam):
     sonuc.append(('her atıf dipnotunda «resmî değildir»', not dipnotsuz, str(dipnotsuz[:3])))
     sonuc.append(('yazım kuralları: çıktıda «bugün», «tahmin», «kesin», «doğrulanmış» yok', not yasak, str(yasak[:5])))
     sonuc.append(('erişilebilirlik: sayfa başına en çok bir canlı bölge, içinde bağlantı ya da düğme yok', not canli, str(canli[:3])))
+    sonuc.append(('denetle.js yalnızca /denetle/ sayfasında, bul.js\'ten sonra', denetle_js_denetimi(denetimli),
+                  str([y for y, _ in denetimli][:5])))
+    bul_kaynak = _metin(os.path.join(kok, 'assets', 'bul.js'))
+    cikarici = sorted(set(CIKARICI.findall(bul_kaynak)))
+    sonuc.append(('bul.js\'te /denetle/ çıkarıcısı yok (ayikla, sorgulu, denetle, isaretle, denetimCsv: denetle.js)', not cikarici, str(cikarici)))
     if tam:
         kirik, capasiz = [], []
         idler = {}
@@ -1150,9 +1177,14 @@ def cikti_denetimi(site, tam):
     # boyut bütçeleri (gzip; yazı tipi yok)
     css = _gz(open(os.path.join(kok, 'assets', 'site.css'), 'rb').read())
     bul = _gz(open(os.path.join(kok, 'assets', 'bul.js'), 'rb').read())
+    den = _gz(open(os.path.join(kok, 'assets', 'denetle.js'), 'rb').read())
     kop = _gz(open(os.path.join(kok, 'assets', 'kopyala.js'), 'rb').read())
     ana = _gz(open(os.path.join(kok, 'index.html'), 'rb').read()) + css + bul
-    sonuc.append((f'bütçe: JavaScript toplamı ≤ 20 KB gzip ({(bul + kop) / 1024:.1f} KB)', bul + kop <= 20 * 1024, ''))
+    # arama sayfaları (ana sayfa, /ara/, 404) bul.js'i, /denetle/ ayrıca denetle.js'i yükler (issue #41)
+    sonuc.append((f'bütçe: arama sayfalarının JavaScript\'i (bul.js + kopyala.js) ≤ 14 KB gzip ({(bul + kop) / 1024:.1f} KB)',
+                  bul + kop <= 14 * 1024, ''))
+    sonuc.append((f'bütçe: /denetle/ JavaScript\'i (bul.js + denetle.js + kopyala.js) ≤ 24 KB gzip ({(bul + den + kop) / 1024:.1f} KB)',
+                  bul + den + kop <= 24 * 1024, ''))
     sonuc.append((f'bütçe: ana sayfa ≤ 30 KB gzip ({ana / 1024:.1f} KB)', ana <= 30 * 1024, ''))
     enb_sayi, enb_yol = 0, ''
     for d in os.listdir(os.path.join(kok, 'sayi')):
