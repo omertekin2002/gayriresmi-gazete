@@ -164,6 +164,15 @@ mükerrerleri, yayım yoksa komşu sayılar). Atıf önerisi yalnızca o gün te
 sayılı Resmî Gazete`; yalnız mükerrer yayımlanan günde mükerreriyle); mükerrer de yayımlanmışsa hangi yayının kastedildiği
 belirsizdir, öneri boş kalır. İki haneli yılın iki okuması da kapsamdaysa ve sonuçları farklıysa sonuç «çözülemedi», yıl
 yazıldığı gibi kalır.
+Issue #43 ile iki tarih yazımı daha okunur; arama kutusu da, bütün atıf desenleri de (ortak tarih deseni `A_TARIH`) aynı
+kuralla okur. Ay Roma rakamıyla yazılabilir: «RG 8.XII.2001, S. 24607», «22/XI/2001», «8-XII-2001», «8. XII. 2001», «09.XI.82»
+(büyük ya da küçük harf). Roma rakamı yalnızca 1–2 haneli gün ile yıl arasında ve iki yanında aynı ayırıcıyla ay sayılır;
+ayırıcı boşluksa («8 XII 2001») yıl dört hanedir: «3 X 28» bir çarpımdır. «Madde 5/I», «fıkra II», «Cilt XI, s. 22», «XII. Dönem»,
+«Ek-I», «C. XI 2001» tarih değildir. Böyle bir tarih hiçbir zaman ay/gün okuması vermez; Rumi yıl, iki haneli yıl ve gün adı
+sayısal tarihteki gibi okunur. Kart ayın nasıl okunduğunu söyler («Ay Roma rakamıyla yazılmış (XII → Aralık).»); atıf yine
+`gg.aa.yyyy` biçiminde yazılır (`08.12.2001/24607`). Yıl önce de yazılabilir: «2001.11.22», «2001/11/22» (ISO «2001-11-22» gibi;
+üç parça da olmalı, ay 1–12; yıldan önce rakam, «.», «/» ya da «-» olamaz, böylece «12.10.2004/11/22» gibi bir yazımdan yıl önce
+tarih çıkmaz). «RG 2004/25611» ve «RG 25611/2004» yıl/sayı atfı olarak kalır.
 Bir atıf ayraç açtıysa («Resmî Gazete (12.10.2004, 25611)») alıntı kapanış ayracını da alır; atıftan önce açılmış ayraç alınmaz.
 Listenin üstünde yapıştırılan metnin kendisi gösterilir (`isaretle()`): bulunan her atıf, sonucuna göre işaretlenir (çizgi
 biçimi düz / dalgalı / kesik / noktalı ve ✓ ✕ → ? simgesi; ekran okuyucuya sonuç yazıyla) ve listedeki satırına bağlanır (`#isaret-n` ↔
