@@ -124,8 +124,10 @@
     if (!q) return s;
     var m, t = null, alt = null, kalan = q, kisa = null, on = '';
     if ((m = q.match(/(\d{4})-(\d{1,2})-(\d{1,2})/))) t = [+m[1], +m[2], +m[3]];
-    // yıl önce, noktalı ya da eğik çizgili («2001.11.22», «2001/11/22»; #43): ISO biçimi gibi; yıldan önce rakam ya da ayırıcı olamaz
-    else if ((m = q.match(/(^|[^\d.\/-])(\d{4})([.\/])(0?[1-9]|1[0-2])\3(\d{1,2})(?!\d)/))) { on = m[1]; t = [+m[2], +m[4], +m[5]]; }
+    // yıl önce, noktalı ya da eğik çizgili («2001.11.22», «2001/11/22»; #43): ISO biçimi gibi; yıl 13xx (Rumi), 19xx ya da 20xx'tir, önünde rakam ya da ayırıcı olamaz.
+    // Üçüncü parça ay olabiliyorsa (1–12) ve ardından aynı ayırıcıyla bir yıl (19xx, 20xx) geliyorsa baştaki dört hane sayıdır:
+    // «RG 5227/03/10/1942» (sayı/gün/ay/yıl); «RG 1932/01/13/2001» yıl önce tarihtir
+    else if ((m = q.match(/(^|[^\d.\/-])((?:1[39]|20)\d\d)([.\/])(0?[1-9]|1[0-2])\3(?!(?:0?[1-9]|1[0-2]) *\3 *(?:19|20)\d\d(?!\d))(\d{1,2})(?!\d)/))) { on = m[1]; t = [+m[2], +m[4], +m[5]]; }
     else if ((m = q.match(/(\d{1,2})\s*([.\/-])\s*(\d{1,2})\s*\2\s*(\d{4})/))) {
       t = [+m[4], +m[3], +m[1]];
       if (m[2] === '/' && +m[1] <= 12 && +m[3] <= 12 && m[1] !== m[3]) alt = [+m[4], +m[1], +m[3]];
@@ -387,8 +389,8 @@
     });
   }
   var A_YIL = '(?:\\d{4}|\\d{2})';   // iki haneli yıl da: «12.10.04 tarihli ve 25611 sayılı Resmî Gazete»
-  // #43: yıl önce («2001.11.22», «2001/11/22») ve Roma rakamıyla ay («8.XII.2001», «8 XII 2001»); yakalayan grup yok (desenler gömer)
-  var A_TARIH = '\\b(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{4}(?:\\.(?:0?[1-9]|1[0-2])\\.|\\/(?:0?[1-9]|1[0-2])\\/)\\d{1,2}|\\d{1,2} *\\. *\\d{1,2} *\\. *' + A_YIL + '|\\d{1,2} */ *\\d{1,2} */ *' + A_YIL + '|\\d{1,2} *- *\\d{1,2} *- *' + A_YIL + '|' +
+  // #43: yıl önce («2001.11.22», «2001/11/22»; cozumle() gibi: sayı/gün/ay/yıl değilse) ve Roma rakamıyla ay («8.XII.2001», «8 XII 2001»); yakalayan grup yok (desenler gömer)
+  var A_TARIH = '\\b(?:\\d{4}-\\d{1,2}-\\d{1,2}|(?:1[39]|20)\\d\\d(?:\\.(?:0?[1-9]|1[0-2])\\.(?!(?:0?[1-9]|1[0-2]) *\\. *(?:19|20)\\d\\d(?!\\d))|\\/(?:0?[1-9]|1[0-2])\\/(?!(?:0?[1-9]|1[0-2]) *\\/ *(?:19|20)\\d\\d(?!\\d)))\\d{1,2}|\\d{1,2} *\\. *\\d{1,2} *\\. *' + A_YIL + '|\\d{1,2} */ *\\d{1,2} */ *' + A_YIL + '|\\d{1,2} *- *\\d{1,2} *- *' + A_YIL + '|' +
     '\\d{1,2} *(?:\\. *)?(?:' + AY_RE + ')[a-z]* *,? *\\d{4}|\\d{1,2}(?:(?: *\\. *R *\\. *| *\\/ *R *\\/ *| *- *R *- *)Y| +R +\\d{4})'.replace(/R/g, ROMA_RE).replace('Y', A_YIL) + ')(?!\\d)';
   // cozumle(): «[tarih tarihli ve] 5237 sayılı [Türk Ceza] Kanunu», «2004/7 sayılı Genelge»; sorgudan çıkarılır
   // önceki karakter işaret (U+0001) de olamaz: «RG 12.10.2004/25.611 sayılı Kanun»daki 611 mevzuat numarası değildir
@@ -458,10 +460,11 @@
   window.rgBul = { R: R, V: V, duyur: duyur, okunan: okunan, adlandir: adlandir };
   var DUYURU_BEKLE = 700;   // yazmaya bu kadar ara verilince özet okunur (kartlar 120 ms'de güncellenir)
   function bagla(form) {
-    var giris = form.querySelector('input[name="q"]'), kutu = document.getElementById('yanitlar'), son = [], gosterilen = null, zaman, dz;
+    var giris = form.querySelector('input[name="q"]'), kutu = document.getElementById('yanitlar'), son = [], gosterilen = null, duyulan, zaman, dz;
     if (!giris || !kutu) return;
     function goster() { clearTimeout(zaman); son = R.yanitlar(giris.value); gosterilen = giris.value; yerlestir(kutu, son); }
-    function bildir() { clearTimeout(dz); if (gosterilen !== giris.value) goster(); duyur(ozet(kutu)); }
+    // kartlar değiştiyse özet aynı kalsa da («1 yanıt: Tarih ile sayı uyuşuyor.») yeniden okunur
+    function bildir() { clearTimeout(dz); if (gosterilen !== giris.value) goster(); var h = kutu.innerHTML; duyur(ozet(kutu), h !== duyulan); duyulan = h; }
     giris.addEventListener('input', function () {
       clearTimeout(zaman); zaman = setTimeout(goster, 120);
       clearTimeout(dz); dz = setTimeout(bildir, DUYURU_BEKLE);
