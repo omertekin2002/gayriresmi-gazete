@@ -1,16 +1,16 @@
 # Gayriresmî Gazete
 
 T.C. Resmî Gazete'nin yayımlanmış **bütün sayılarının** kronolojik listesi:
-7 Şubat 1921'de *Ceride-i Resmiye* adıyla çıkan 1 numaralı sayıdan, 15 Aralık 2026 tarihli 33461 sayılı Resmî Gazete'ye kadar.
+7 Şubat 1921'de *Ceride-i Resmiye* adıyla çıkan 1 numaralı sayıdan, 16 Aralık 2026 tarihli 33462 sayılı Resmî Gazete'ye kadar.
 
 | | |
 |---|---|
-| Toplam yayın | **35.464** |
-| Asıl sayı (1 → 33461, numara atlanmadan) | **33.461** |
+| Toplam yayın | **35.465** |
+| Asıl sayı (1 → 33462, numara atlanmadan) | **33.462** |
 | Mükerrer sayı | **2.003** |
 | İlk sayı | 7 Şubat 1921 — *Ceride-i Resmiye*, Sayı 1 |
-| Son sayı | 15 Aralık 2026 — Sayı 33461 |
-| Liste tarihi | 15 Aralık 2026 |
+| Son sayı | 16 Aralık 2026 — Sayı 33462 |
+| Liste tarihi | 16 Aralık 2026 |
 
 ## Dosyalar
 
@@ -126,7 +126,7 @@ denenerek mükerrer nüshalar arandı. Tarih, PDF'in ilk sayfasındaki künyeden
   (baskısı kusurlu olup OCR'ın ya da okuyucunun yine de doğru okuduğu künyeler, 5180 ve 23494 dışında, bu listede yoktur) ve
   hanesi kusurlu olduğu hâlde okuyucuların çoğunun doğru okuduğu künyelere açıklama düşülmedi (ayrıntı [`EKSIKLER.md`](EKSIKLER.md)'de).
 
-**Haziran 2000 – 15 Aralık 2026 (Sayı 24092 → 33461): günlük sayfalar.** 9.668 günün her biri için
+**Haziran 2000 – 16 Aralık 2026 (Sayı 24092 → 33462): günlük sayfalar.** 9.669 günün her biri için
 `eskiler/YYYY/AA/YYYYAAGG.htm` sayfası ve `...M1.htm`, `M2.htm` … mükerrer sayfaları kontrol edildi.
 
 **Çapraz kontrol.** 1 Ocak 2014 – 31 Ekim 2026 için Lexpera'nın günlük Resmî Gazete listesi ayrıca tarandı: asıl sayıların
@@ -179,7 +179,7 @@ Listede tarihi atıfa dayanan 1 sayı var: 293. Künyesinde (çevriyazıda da Os
 | Değer | JSON kodu | Adet | Anlamı |
 |---|---|---:|---|
 | arşiv PDF künyesi (OCR + haftanın günü kontrolü) | `arsiv_ocr` | 22.376 | Arşiv PDF'inin künyesi; OCR + haftanın günü + sıra kontrolü |
-| resmî site günlük sayfası | `eskiler` | 10.589 | resmigazete.gov.tr günlük sayfası (`eskiler/…htm`), 27.06.2000 sonrası |
+| resmî site günlük sayfası | `eskiler` | 10.590 | resmigazete.gov.tr günlük sayfası (`eskiler/…htm`), 27.06.2000 sonrası |
 | arşiv PDF künyesi (görsel okuma) | `visual` | 1.865 | Arşiv PDF'inin künyesi görüntü olarak okundu |
 | asıl sayının tarihi | `arsiv_muk` | 628 | Mükerrer nüsha; asıl sayıyla aynı gün (kendi künyesi de okundu, tarih aynı çıktı) |
 | komşu sayılardan kesin çıkarım | `arsiv_infer` | 3 | Künyedeki gün adı (varsa gün rakamı) ile önceki ve sonraki sayılardan tek bir tarih mümkün |
